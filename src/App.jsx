@@ -1,9 +1,16 @@
 import React, { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
 import './index.css';
-import Dashboard from './dashboard/dashboard';
-import FoliosImss from './FoliosImss/FoliosImss';
-import MainPrivados from './Privados/mainPrivados';
+import Dashboard from './Admin/dashboard/dashboard';
+import FoliosImss from './Admin/FoliosImss/FoliosImss';
+import MainPrivados from './Admin/Privados/mainPrivados';
+import MenuOperador from './Operador/MenuOperador';
+import ProtectedRoute from './components/ProtectedRoute';
+import LogoEmpresa from './Logos/AMBULANCIA_CIRCULAR .png';
+import MainConfig from './Configuracion/mainConfig';
+import VistaUsuario from './Configuracion/Usuarios/VistaUsuarios';
+import VistaUnidades from './Configuracion/Unidades/VistaUnidades';
+import VistaPersonal from './Configuracion/Personal/VistaPersonal';
 
 
 function LoginScreen() {
@@ -11,47 +18,104 @@ function LoginScreen() {
   const [password, setPassword] = useState('');
   const navigate = useNavigate();
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    // Validación simple de prueba
-    if (usuario === 'admin' && password === '1234') {
-      navigate('/dashboard');
-      localStorage.setItem('user_name', 'Administrador Sistema');
-      localStorage.setItem('user_id', 'USR-001');
-    } else {
-      alert('Usuario o contraseña incorrectos (Prueba con admin / 1234)');
+    
+    try {
+
+      const response = await fetch(
+        '/api/login',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            usuario,
+            password
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        
+        localStorage.setItem(
+          'user_name',
+          data.user.nombre
+        );
+
+        localStorage.setItem(
+          'user_id',
+          data.user.id
+        );
+
+        localStorage.setItem(
+          'user_role',
+          data.user.rol
+        );
+
+        localStorage.setItem(
+          'token',
+          data.token
+        );
+
+        if (data.user.rol === 'SUPER-ADMIN'){
+          navigate('/dashboard');
+        } else if (data.user.rol === 'RADIO-OPERADOR') {
+          navigate('/menu-operador');
+        } else {
+          navigate('/');
+        }
+      
+      } else {
+        alert(data.message);
+      }
+    } catch (error) {
+      
+      console.error(error);
+
+      alert('Error conectando con el servidor')
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#050a18] font-sans">
-      <div className="bg-[#111827] p-10 rounded-3xl shadow-2xl w-full max-w-md border border-gray-800">
-        <div className="flex items-center gap-4 mb-10">
-          <div className="bg-[#f23c4d] p-3 rounded-xl">
-            <span className="text-white text-3xl">🚑</span>
+    <div className="min-h-screen flex items-center justify-center bg-[#050a18] font-sans p-4 sm:p-6">
+      <div className="bg-[#111827] p-6 sm:p-10 rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-md border border-gray-800">
+        <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 mb-8 sm:mb-10">
+          <div className="p-2 sm:p-3 rounded-xl">
+              <img
+                src={LogoEmpresa}
+                alt="Logo Empresa"
+                className="w-14 h-14 sm:w-18 sm:h-18 lg:w-24 lg:h-24 object-contain brightness-0 invert"
+              />
           </div>
-          <div>
-            <h1 className="text-white text-2xl font-bold">CECOM OS</h1>
-            <p className="text-gray-400 text-sm">Terapia Móvil Ambulancias</p>
+          <div className="text-center sm:text-left">
+            <h1 className="text-white text-xl sm:text-2xl font-bold">VitalRoute</h1>
+            <p className="text-gray-400 text-xs sm:text-sm">Terapia Móvil Ambulancias</p>
           </div>
         </div>
 
-        <form className="space-y-5" onSubmit={handleLogin}>
-          <input 
-            type="text" 
+        <form className="space-y-4 sm:space-y-5" onSubmit={handleLogin}>
+          <input
+            type="text"
             placeholder="Usuario"
             value={usuario}
             onChange={(e) => setUsuario(e.target.value)}
-            className="w-full bg-[#1f2937] border border-gray-700 text-white p-4 rounded-xl focus:outline-none focus:border-blue-500"
+            className="w-full bg-[#1f2937] border border-gray-700 text-white p-3 sm:p-4 rounded-lg sm:rounded-xl focus:outline-none focus:border-blue-500 text-sm sm:text-base"
           />
-          <input 
-            type="password" 
+          <input
+            type="password"
             placeholder="Contraseña"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full bg-[#1f2937] border border-gray-700 text-white p-4 rounded-xl focus:outline-none focus:border-blue-500"
+            className="w-full bg-[#1f2937] border border-gray-700 text-white p-3 sm:p-4 rounded-lg sm:rounded-xl focus:outline-none focus:border-blue-500 text-sm sm:text-base"
           />
-          <button type="submit" className="w-full bg-[#e5e7eb] hover:bg-white text-[#111827] font-bold py-4 rounded-xl transition-all">
+          <button
+            type="submit"
+            className="w-full bg-[#e5e7eb] hover:bg-white text-[#111827] font-bold py-3 sm:py-4 rounded-lg sm:rounded-xl transition-all text-sm sm:text-base"
+          >
             Entrar
           </button>
         </form>
@@ -65,9 +129,16 @@ function App() {
     <Router>
       <Routes>
         <Route path="/" element={<LoginScreen />} />
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['SUPER-ADMIN']}>
+          <Dashboard />
+        </ProtectedRoute>}/>        
         <Route path="/folios-imss" element={<FoliosImss />}/>
         <Route path="/privados" element={<MainPrivados />}/>
+        <Route path="/menu-operador" element={<MenuOperador />}/>
+        <Route path="/configuracion" element={<MainConfig />}/>
+        <Route path="/usuario_vista" element={<VistaUsuario/>}/>
+        <Route path="/unidades_vista" element={<VistaUnidades/>}/>
+        <Route path="/personal_vista" element={<VistaPersonal/>}/>
       </Routes>
     </Router>
   );

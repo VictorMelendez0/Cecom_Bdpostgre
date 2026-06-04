@@ -71,49 +71,45 @@ const CardSeguimiento = ({ servicio, onPress, darkMode }) => {
   return (
     <div 
       onClick={manejarClic}
-      className={`cursor-pointer transition-all duration-200 border-l-[6px] rounded-xl p-4 my-3 shadow-sm active:scale-[0.98]
-        flex flex-col justify-between
-        w-full md:w-[360px] h-auto 
+      className={`w-full sm:w-80 flex-shrink-0 border-l-4 p-4 rounded-xl shadow-sm transition-all cursor-pointer ${estilosEstatus[estatus]?.borde} 
         ${estiloActual.borde} 
         ${darkMode ? 'bg-[#1e2533] text-gray-100' : 'bg-white text-gray-800 border border-gray-100'}`}
     >
       <div>
-        <div className="flex justify-between items-center mb-3 gap-2 flex-nowrap">
-          <div className={`flex-shrink-0 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-tighter ${estiloActual.fondo} ${estiloActual.texto}`}>
+        <div className="flex justify-between items-center mb-2 sm:mb-3 gap-2 flex-wrap">
+          <div className={`flex-shrink-0 px-2 py-0.5 rounded-md text-[8px] sm:text-[9px] font-black uppercase tracking-tighter ${estiloActual.fondo} ${estiloActual.texto}`}>
             ● {estatus}
           </div>
-          <span className={`text-base sm:text-lg font-black tracking-tight truncate opacity-90 ${darkMode ? 'text-gray-100' : 'text-gray-800'}`}>
+          <span className={`text-sm sm:text-base md:text-lg font-black tracking-tight truncate opacity-90 ${darkMode ? 'text-gray-100' : 'text-gray-800'}`}>
             #{servicio.folio_imss}
           </span>
         </div>
 
         {/* El resto del componente permanece igual... */}
-        <div className="flex items-center gap-2 mb-3">
-          <p className="text-[13px] font-bold truncate flex-1 leading-tight" title={servicio.hospital_origen}>
+        <div className="flex items-center gap-1 sm:gap-2 mb-2 sm:mb-3 text-xs sm:text-sm">
+          <p className="font-bold truncate flex-1 leading-tight" title={servicio.hospital_origen}>
               {servicio.hospital_origen}
           </p>
-          <span className="text-gray-400 text-xs font-black">→</span>
-          <p className="text-[13px] font-bold truncate flex-1 leading-tight" title={servicio.hospital_destino}>
+          <span className="text-gray-400 text-xs font-black shrink-0">→</span>
+          <p className="font-bold truncate flex-1 leading-tight" title={servicio.hospital_destino}>
               {servicio.hospital_destino}
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          <span className="bg-gray-100 dark:bg-gray-700/30 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1">
-              <Ambulance className="w-3.5 h-3.5 text-red-500 opacity-80" />
-              <span className={darkMode ? 'text-gray-300' : 'text-gray-700'}>
-                {servicio.unidad_clave || '---'}
-            </span>
+        <div className="flex flex-wrap gap-1 mb-2 sm:mb-3">
+          <span className={`bg-gray-100 dark:bg-gray-700/30 px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-bold flex items-center gap-0.5 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+              <Ambulance className="w-3 h-3 text-red-500 opacity-80 shrink-0" />
+              <span className="truncate">{servicio.unidad_clave || '---'}</span>
           </span>
-          <span className="bg-gray-100 dark:bg-gray-700/30 px-2 py-0.5 rounded text-[10px] font-bold">
+          <span className="bg-gray-100 dark:bg-gray-700/30 px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-bold truncate">
               {servicio.tipo_servicio}
           </span>
-          <span className="bg-gray-100 dark:bg-gray-700/30 px-2 py-0.5 rounded text-[10px] font-bold">
+          <span className="bg-gray-100 dark:bg-gray-700/30 px-1.5 sm:px-2 py-0.5 rounded text-[9px] sm:text-[10px] font-bold truncate">
               {servicio.tipo_traslado}
           </span>
           {servicio.operador && (
             <div className="w-full mt-1 bg-gray-50 dark:bg-gray-700/20 rounded-md p-1.5 border border-gray-100 dark:border-gray-700/50">
-              <p className="text-[10px] leading-tight truncate text-gray-500 dark:text-gray-400">
+              <p className="text-[9px] sm:text-[10px] leading-tight truncate text-gray-500 dark:text-gray-400">
                 <span className={`font-bold uppercase mr-1 ${darkMode ? 'text-white' : 'text-gray-950'}`}>Operador:</span>
                 <span className={`font mr-1 truncate ${darkMode ? 'text-white' : 'text-gray-950'}`}>{servicio.operador}</span>
               </p>
@@ -121,9 +117,9 @@ const CardSeguimiento = ({ servicio, onPress, darkMode }) => {
           )}
         </div>
 
-        <div className="border-t border-gray-100 dark:border-gray-700/50 pt-2 mb-3">
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate flex items-center" title={`${servicio.paciente_nombre} • ${servicio.paciente_diagnostico}`}>
-              <User className={`w-3.5 h-3.5 opacity-80 ${darkMode ? 'text-blue-200' : 'text-blue-700' }`}/>
+        <div className="border-t border-gray-100 dark:border-gray-700/50 pt-2 mb-2 sm:mb-3">
+          <p className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 truncate flex items-center gap-1" title={`${servicio.paciente_nombre} • ${servicio.paciente_diagnostico}`}>
+              <User className={`w-3 h-3 opacity-80 shrink-0 ${darkMode ? 'text-blue-200' : 'text-blue-700' }`}/>
               <span className={`font-bold mr-1 truncate ${darkMode ? 'text-white' : 'text-gray-950'}`}>{servicio.paciente_nombre}</span>
               <span className="mx-1 opacity-30">•</span> 
               <span className={`truncate ${darkMode ? 'text-gray-400' : 'text-blue-600'}`}>{servicio.paciente_diagnostico}</span>
@@ -131,7 +127,7 @@ const CardSeguimiento = ({ servicio, onPress, darkMode }) => {
         </div>
       </div>
 
-      <div className="flex justify-between border-t border-gray-100 dark:border-gray-700/50 pt-3 gap-1">
+      <div className="flex justify-between border-t border-gray-100 dark:border-gray-700/50 pt-2 sm:pt-3 gap-1 text-[9px] sm:text-[10px]">
         <TimeItem label="ACT" time={formatearHora(servicio.h_activacion)} darkMode={darkMode} />
         <TimeItem label="ORI" time={formatearHora(servicio.h_origen)} darkMode={darkMode} />
         <TimeItem label="INI" time={formatearHora(servicio.h_inicio)} darkMode={darkMode} />

@@ -3,8 +3,10 @@ import { Ambulance, Activity, AlertTriangle, LogOut, ChartNoAxesCombined, Settin
   User, Moon, Sun, Clock, Siren, Hourglass, CalendarDays, CalendarClock, 
   Building,  Hospital, CircleDollarSign, HeartHandshake, TicketCheck,
   Menu, X, Clipboard} from 'lucide-react';
-import DataBridge from '../DataBridge'; 
+import DataBridge from '../../DataBridge'; 
 import { useNavigate } from 'react-router-dom';
+import KPIUnidades from '../../components/KPIUnidades';
+
 
 const ESTADOS_MAPA = {
   'EN_SERVICIO': { label: 'Activo', color: 'text-green-400 dark:text-emerald-500', bg: 'bg-emerald-500', pulse: 'animate-pulse' },
@@ -128,15 +130,15 @@ const Dashboard = () => {
       )}
 
       {/* SIDEBAR - Responsivo: Se oculta en móvil, se muestra en PC (lg) */}
-      <aside className={`w-64 fixed h-full shadow-xl border-r z-50 transition-transform duration-300 flex flex-col
+      <aside className={`w-56 sm:w-64 fixed h-full shadow-xl border-r z-50 transition-transform duration-300 flex flex-col
         ${darkMode ? 'bg-[#0b1120] border-gray-800' : 'bg-white border-gray-100'}
         ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}> 
 
-        <div className="p-6 pb-2">
-          <div className="flex items-center justify-between mb-4">
-            <h1 className={`text-xl font-bold tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>CECOM OS</h1>
+        <div className="p-4 sm:p-6 pb-2">
+          <div className="flex items-center justify-between mb-3 sm:mb-4">
+            <h1 className={`text-lg sm:text-xl font-bold tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>CECOM OS</h1>
             <button onClick={() => setSidebarOpen(false)} className='lg:hidden p-2 text-gray-500'>
-              <X className="w-6 h-6" />
+              <X className="w-5 h-5 sm:w-6 h-6" />
             </button>
           </div>
         </div>
@@ -150,18 +152,18 @@ const Dashboard = () => {
             <span className="text-sm">Panel de Control</span>
           </button>
           
-          <p className="text-[10px] uppercase tracking-widest font-bold opacity-60 mt-4 mb-2">Operación</p>
-          <NavItem icon={Hospital} label="Folios IMSS" color="#4CAE6B" darkMode={darkMode} onClick={() => handleNavigation('/folios-imss')} />
-          <NavItem icon={CircleDollarSign} label="Servicios Privados" color="#EFB810" darkMode={darkMode} onClick={() => handleNavigation('/privados')} />
-          <NavItem icon={Building} label="Servicios Aseguradoras" color="#C678ED" darkMode={darkMode} onClick={() => handleNavigation('/aseguradoras')} />
-          <NavItem icon={TicketCheck} label="Cobertura de Eventos" color="#1B70C5" darkMode={darkMode} onClick={() => handleNavigation('/eventos')} />
-
-          <p className="text-[10px] uppercase tracking-widest font-bold opacity-60 mt-4 mb-2">Gestión</p>
-          <NavItem icon={Ambulance} label="Asignación de Unidades" color="#DB0000" darkMode={darkMode} onClick={() => handleNavigation('/asignacion')} />
-          <NavItem icon={HeartHandshake} label="Apoyos Operativos" color="#F25FF2" darkMode={darkMode} onClick={() => handleNavigation('/apoyos')} />
-          <NavItem icon={AlertTriangle} label="Reporte de Incidencias" color="#f23c4d" darkMode={darkMode} onClick={() => handleNavigation('/incidencias')} />
-          <NavItem icon={Clipboard} label="Reporte de Novedades" color="#A67030" darkMode={darkMode} onClick={() => handleNavigation('/novedades')} />
-          <NavItem icon={Settings} label="Configuración" color="#8F85BC" darkMode={darkMode} onClick={() => handleNavigation('/configuracion')} />
+          <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mt-4 mb-2">Operación</p>
+                          <NavItem icon={Hospital} label="IMSS" color="#4CAE6B" darkMode={darkMode} onClick={() => handleNavigation('/folios-imss')} />
+                          <NavItem icon={CircleDollarSign} label="Privados" color="#EFB810" darkMode={darkMode} onClick={() => handleNavigation('/privados')} />
+                          <NavItem icon={Building} label="Aseguradoras" color="#C678ED" darkMode={darkMode} onClick={() => handleNavigation('/aseguradoras')} />
+                          <NavItem icon={TicketCheck} label="Eventos" color="#1B70C5" darkMode={darkMode} onClick={() => handleNavigation('/eventos')} />
+          
+                          <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mt-4 mb-2">Gestión</p>
+                          <NavItem icon={Ambulance} label="Unidades" color="#DB0000" darkMode={darkMode} onClick={() => handleNavigation('/unidades_vista')} />
+                          <NavItem icon={HeartHandshake} label="Apoyos" color="#F25FF2" darkMode={darkMode} onClick={() => handleNavigation('/apoyos')} />
+                          <NavItem icon={AlertTriangle} label="Incidencias" color="#f23c4d" darkMode={darkMode} onClick={() => handleNavigation('/incidencias')} />
+                          <NavItem icon={Clipboard} label="Novedades" color="#A67030" darkMode={darkMode} onClick={() => handleNavigation('/novedades')} />
+                          <NavItem icon={Settings} label="Config" color="#8F85BC" darkMode={darkMode} onClick={() => handleNavigation('/configuracion')} />
         </nav>
 
         {/* 3. PIE DE PÁGINA: Fijo abajo */}
@@ -182,64 +184,56 @@ const Dashboard = () => {
         </div>
       </aside>
 
-      {/* CONTENIDO PRINCIPAL - lg:ml-64 asegura que en PC no lo tape el sidebar */}
-      <main className="flex-1 flex flex-col min-w-0 lg:ml-64 w-full">
+      {/* CONTENIDO PRINCIPAL - lg:ml-56 sm:lg:ml-64 asegura que en PC no lo tape el sidebar */}
+      <main className="flex-1 flex flex-col min-w-0 lg:ml-56 sm:lg:ml-64 w-full">
         
-        <header className={`sticky top-0 z-20 flex justify-between items-center p-4 md:p-6 transition-colors duration-500 border-b ${
+        <header className={`sticky top-0 z-20 flex justify-between items-center p-3 sm:p-4 md:p-6 transition-colors duration-500 border-b ${
           darkMode ? 'bg-[#050a18]/80 border-gray-800 backdrop-blur-md': 'bg-white/80 border-gray-100 backdrop-blur-md'
         }`}>
-          <div className="flex items-center gap-4 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <button onClick={() => setSidebarOpen(true)}
-              className={`p-2 rounded-xl border-2 lg:hidden shrink-0  ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-                <Menu className="w-5 h-5 md:w-6 h-6" />
+              className={`p-2 rounded-lg sm:rounded-xl border-2 lg:hidden shrink-0  ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+                <Menu className="w-4 h-4 sm:w-5 h-5" />
             </button>
 
             <div className="min-w-0">
-              <h2 className={`text-xl md:text-3xl font-bold truncate ${darkMode ? 'text-white' : 'text-gray-950'}`}>Panel de Control</h2>
-              <p className="text-gray-400 text-xs md:tex-sm hidden sm:block">Resumen operativo del sistema</p>
+              <h2 className={`text-lg sm:text-2xl md:text-3xl font-bold truncate ${darkMode ? 'text-white' : 'text-gray-950'}`}>Panel de Control</h2>
+              <p className={`text-xs sm:text-sm ${darkMode ? 'text-gray-200' : 'text-gray-950'}`}>Resumen operativo del sistema</p>
             </div>  
           </div>
 
-          <div className="flex items-center gap-2 md:gap-3 shrink-0">
-            <div className={`flex items-center gap-1.5 md:gap-2 px-2.5 py-2.5 md:px-4 md:py-2.5 rounded-xl border-2 font-bold transition-all ${
-              darkMode ? 'bg-blue-900/20 border-blue-800 text-blue-400' : 'bg-blue-50 border-blue-200 text-blue-600 shadow-lg shadow-blue-100'
-            }`}>
-              <Ambulance className="w-4 h-4 md:w-5 h-5" />
-              <span className="text-xs md:text-base">
-                {db?.asignaciones ? db.asignaciones.filter(a => a.estatus_asignacion === 'EN_SERVICIO' || a.estatus_asignacion === 'ASIGNADA' ).length : '0'} 
-                <span className="hidden sm:inline"> Unidades en servicio </span>
-              </span>
-            </div>
+          <div className="flex items-center gap-1 sm:gap-2 md:gap-3 shrink-0">
+            <KPIUnidades darkMode={darkMode} />
 
-            <button onClick={toggleTheme} className={`p-2 md:p-2.5 rounded-xl border-2 transition-all transform active:scale-95 cursor-pointer ${
+            <button onClick={toggleTheme} className={`p-2 sm:p-2 md:p-2.5 rounded-lg sm:rounded-xl border-2 transition-all transform active:scale-95 cursor-pointer ${
               darkMode ? 'bg-gray-800 border-gray-700 text-yellow-400' : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50 shadow-lg'
             }`}>
-              {darkMode ? <Sun className="w-5 h-5 md:w-6 h-6" /> : <Moon className="w-5 h-5 md:w-6 h-6" />}
+              {darkMode ? <Sun className="w-4 h-4 sm:w-5 h-5" /> : <Moon className="w-4 h-4 sm:w-5 h-5" />}
             </button>
           </div>
         </header>
 
-        <div className="p-4 md:p-8">
+        <div className="p-3 sm:p-4 md:p-8">
           <div className="mb-6">
             <h3 className={`text-xl font-bold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>Centro de Comunicaciones</h3>
             <p className="text-gray-500 text-sm">Panel de Control Principal</p>
           </div>
           
           {/* GRID DE MÉTRICAS - Responsivo: 1 col móvil, 2 col tablet, 3 col desktop */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-6 lg:gap-8">
             {/* Unidades Activas */}
-            <div className={`p-5 rounded-xl border-2 transition-all hover:scale-[1.02] flex items-center gap-4 ${
+            <div className={`p-3 sm:p-4 md:p-5 rounded-lg sm:rounded-xl border-2 transition-all hover:scale-[1.02] flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 ${
               darkMode ? 'bg-[#111827] border-gray-800 shadow-none' : 'bg-white border-gray-300 shadow-2xl shadow-gray-400/50'
             }`}>
-              <div className={`p-3 rounded-2xl ${darkMode ? 'bg-red-900/20 text-red-500' : 'bg-[#f23c4d]/10 text-[#f23c4d]'}`}>
-                <Ambulance className="w-8 h-8" />
+              <div className={`p-2 sm:p-3 rounded-lg sm:rounded-2xl shrink-0 ${darkMode ? 'bg-red-900/20 text-red-500' : 'bg-[#f23c4d]/10 text-[#f23c4d]'}`}>
+                <Ambulance className="w-6 h-6 sm:w-8 h-8" />
               </div>
-              <div>
-                <p className="text-gray-500 font-medium mb-0 uppercase text-xs">Unidades Activas</p>
-                <p className={`text-4xl font-extrabold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+              <div className="flex-1 min-w-0">
+                <p className="text-gray-500 font-medium mb-0 uppercase text-[10px] sm:text-xs">Unidades Activas</p>
+                <p className={`text-2xl sm:text-3xl md:text-4xl font-extrabold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                   {db?.asignaciones ? db.asignaciones.filter(a => a.estatus_asignacion === 'EN_SERVICIO' || a.estatus_asignacion === 'ACTIVA' ).length : '...'}
                 </p>
-                <p className="text-gray-400 text-[10px] mt-0.5 font-medium">En operación actualmente</p>
+                <p className="text-gray-400 text-[9px] sm:text-[10px] mt-0.5 font-medium">En operación actualmente</p>
               </div>
             </div>
 
@@ -337,7 +331,7 @@ const Dashboard = () => {
             <p className="text-gray-500 text-sm">Acceso rápido a las áreas principales</p>
           </div>
           
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-8">
+          <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4 lg:gap-6">
             {[
               { name: 'IMSS', icon: Hospital, count: db?.servicios_imss?.length || 0, color: '#297A3D' },
               { name: 'Privados', icon: CircleDollarSign, count: db?.servicios_privados?.length || 0, color: '#EFB810' },
@@ -421,7 +415,7 @@ const Dashboard = () => {
                       
                       <td className="py-4 px-2">
                         <span className={`px-2 py-1 rounded md font-bold text-[10px] ${
-                          darkMode ? 'bg-gary-800 text-gray-300' : 'b-slate-200 text-sslate-700 border border-slate-300'
+                          darkMode ? 'bg-gary-800 text-gray-300' : 'bg-slate-200 text-sslate-700 border border-slate-300'
                         }`}>
                           {servicio.unidad_clave || 'Asignar'}
                         </span>

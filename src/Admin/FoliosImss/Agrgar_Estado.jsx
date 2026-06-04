@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import * as htmlToImage from 'html-to-image';
-import LogoEmpresa from '../Logos/AMBULANCIA_CIRCULAR .png';
-import Imss from '../Logos/IMSS-Logo.png';
+import LogoEmpresa from '../../Logos/AMBULANCIA_CIRCULAR .png';
+import Imss from '../../Logos/IMSS-Logo.png';
 import { X, Ambulance, User, Clipboard, MapPin, MapPinCheckInside, Users, NotepadText, Bold, Check, Copy, File} from 'lucide-react';
 
 
