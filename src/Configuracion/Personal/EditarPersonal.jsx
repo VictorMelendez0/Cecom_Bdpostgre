@@ -3,27 +3,12 @@ import {X, User, Ambulance, Clipboard,
         FileSearchCorner, ShieldHalf, Camera, Upload, 
         Car, ClipboardPlus, LayoutList, MapPin, 
         MapPinned} from "lucide-react";
-import { crearPersonal, obtenerPersonal } from "../../services/personalService";
-
-const Turnos = [
-  "10h x 6 DIAS / SEMANA",
-  "12h x 24h DESCANSO",
-  "24h x 48h DESCANSO",
-  "48h x 48h DESCANSO"
-]
-
-const Roles = [
-    'OPERADOR',
-    'PARAMEDICO',
-    'MEDICO',
-    'APOYO',
-    'ADMINISTRATIVO',
-    'INSTRUCTOR',
-    'ENFERMERA',
-    'RADIO-OPERADOR'
-];
+import { actualizarPersonal, obtenerPersonalPorId } from "../../services/personalService";
+import { replace } from "react-router-dom";
+import { ObtenerRolesOp } from "../../services/rolSistemaService";
 
 const ClavesAdmin = [
+  "ACUARIO",  
   "ARES",
   "BETA",
   "LIBRA",
@@ -40,95 +25,51 @@ const estadoInicialFormulario = {
     telefono: '',
     correo_personal: '',
     clave_operativa: '',
-    correo_operativo: '',
-    licencia_manejo: '',
-    tipo_licencia: '',
-    licencia_vigencia: '',
-    cursos_certificados: '',
-    cursos_vigencia: '',
+    contacto_emergencia: '',
     foto_perfil: {
         file: null,
         preview: null,
         url: null
     },
-    roles_asociados: '',
-    cedula_profecional: '',
-    base_asignada: '',
-    turno: ''
+    roles_asociados: [],
+    estado_residencia: '',
+    municipio: '',
+    codigo_postal: '',
+    colonia: '',
+    calle: '',
 };
 
 const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPersonal}) => {
 
     const handleCheckboxChange = (e) => {
-        const { value, checked } = e.target;
-        
-        // Obtenemos los roles actuales como un array limpio de espacios
-        let rolesActuales = formData.roles_asociados 
-            ? formData.roles_asociados.split(',').map(r => r.trim()).filter(Boolean) 
-            : [];
+        const idRol = Number (e.target.value);
+        const checked = e.target.checked;
 
-        if (checked) {
-            // Si el usuario marcó la casilla, añadimos el rol si no existía ya
-            if (!rolesActuales.includes(value)) {
-                rolesActuales.push(value);
-            }
-        } else {
-            // Si el usuario desmarcó la casilla, removemos ese rol del grupo
-            rolesActuales = rolesActuales.filter(rol => rol !== value);
-        }
+        setFormData(prev => {
 
-        // Volvemos a guardar en el estado uniendo los elementos por comas
-        setFormData(prev => ({
-            ...prev,
-            roles_asociados: rolesActuales.join(',')
-        }));
+            const rolesActuales = Array.isArray(prev.roles_asociados)
+                ? prev.roles_asociados
+                : [];
+
+            return {
+            ... prev,
+            roles_asociados: checked
+                ? [...rolesActuales, idRol]
+                : rolesActuales.filter(id => id !== idRol)
+            };
+        });
     };
 
     const [estados, setEstados] = useState([]);
     const [municipios, setMunicipios] = useState([]);
     const [colonias, setColonias] = useState([]);
     const [cargandoCP, setCargandoCP] = useState([]);
+    const [rolesOp, setRolesOp] = useState([]);
 
     const API_URL = `http://${window.location.hostname}:3001`
     
 
-    const [formData, setFormData] = useState({
-        nombre_completo: '',
-        telefono: '',
-        correo_personal: '',
-        clave_operativa: '',
-        contacto_emergencia: '',
-        licencia_manejo: '',
-        tipo_licencia: '',
-        licencia_vigencia: '',
-        cursos_certificados: '',
-        cursos_vigencia: '',
-        foto_perfil: {
-            file: null,
-            preview: null,
-            url: null
-        },
-        roles_asociados: '',
-        cedula_profecional: '',
-        base_asignada: '',
-        estado_residencia: '',
-        municipio: '',
-        codigo_postal: '',
-        colonia: '',
-        direccion: '',
-        turno: ''
-    });
-
-    const limpiarFormulario = () => {
-        
-        if (formData.foto_perfil?.preview) {
-            URL.revokeObjectURL(formData.foto_perfil.preview);
-        }
-
-        
-        setFormData(estadoInicialFormulario);
-
-    };
+    const [formData, setFormData] = useState(estadoInicialFormulario);
 
 
     const UploadImagen = (e, tipo) => {
@@ -173,97 +114,100 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
         }));
     };
 
-    const handleClaveOperativaChange = (e) => {
-        const { value } = e.target;
+    const obtenerNombreClave = (nombre) => {
+        if (!nombre) return '';
 
-        const opcionesConNombre = [
-            "ADMINISTRATIVO",
-            "MEDICO",
-            "ENFERMERA",
-            "OPERADOR",
-            "RADIO-OPERADOR"
-        ];
+        const primerNombre = nombre.trim().split(' ')[0];
 
-        let nuevaClave = value;
+        return primerNombre
+            .toUpperCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^A-Z0-9-]/g, '');
+    };   
 
-        if (opcionesConNombre.includes(value) && formData.nombre_completo.trim() !== '') {
-            
-            const primeNombre = formData.nombre_completo.trim().split(' ')[0];
-            
-            nuevaClave = `${value} - ${primeNombre}` 
-        }
 
-        setFormData(prev =>({
-            ...prev,
-            clave_operativa: nuevaClave
-        }));
-    };
-
-    const guardarPersonal = async () => {
+    const actualizarRegistro = async () => {
 
         try {
-
             const form = new FormData();
+
+            
 
             const estadoSeleccionado = estados.find(e => e.id === formData.estado_residencia)?.nombre || '';
             const municipioSeleccionado = municipios.find(m =>  m.id === formData.municipio)?.nombre || '';
+            
 
             const direccionCompleta = [
-                formData.colonia ? `Col. ${formData.colonia}` : '',
-                formData.municipio ? `Mpio. ${municipioSeleccionado}` : '',
-                formData.estado_residencia ? `Edo. ${estadoSeleccionado}` : '',
-                formData.codigo_postal ? `C.P. ${formData.codigo_postal}` : ''
+                formData.calle
+                    ? `Call. ${formData.calle}`
+                    : '',
+
+                formData.colonia
+                    ? `Col. ${formData.colonia}`
+                    : '',
+                
+                formData.municipio
+                    ? `Mpio. ${municipioSeleccionado}`
+                    : '',
+                
+                formData.estado_residencia
+                    ? `Edo. ${estadoSeleccionado}`
+                    : '',
+                
+                formData.codigo_postal
+                    ? `C.P. ${formData.codigo_postal}`
+                    : ''               
             ].filter(Boolean).join(', ');
 
             Object.entries(formData).forEach(([key, value]) =>{
 
-                if (key === 'foto_perfil') return;
+                if (key === 'roles_asociados') return;
+                if (key === 'foto_perfil') return;                
 
-                if([
-                    'estado_residencia',
-                    'municipio',
-                    'codigo_postal',
-                    'colonia',
-                    'direccion'
-                ].includes(key)) return;
+                if (
+                    [
+                        'estado_residencia',
+                        'municipio',
+                        'codigo_postal',
+                        'colonia',
+                        'calle',
+                        'estadoNombre',
+                        'municipioNombre'
+                    ].includes(key)
+                ) return;
 
                 if (
                     value !== null &&
                     value !== undefined &&
-                    value !== ''
+                    value !== ''  
                 ) {
                     form.append(key, value);
                 }
             });
 
-            if (direccionCompleta) {
-                form.append('direccion', direccionCompleta);
-            }
+            
+            form.append('roles_asociados', JSON.stringify(formData.roles_asociados));
 
-            form.append(
-                'created_by_id',
-                localStorage.getItem('user_id')
-            );
+            
 
-            form.append(
-                'created_by_nombre',
-                localStorage.getItem('user_name')
-            );
+            form.append('direccion', direccionCompleta);
 
             if (formData.foto_perfil?.file) {
 
-                form.append('foto', formData.foto_perfil.file);
+                form.append(
+                    'foto',
+                    formData.foto_perfil.file
+                );
             }
 
-            const data = await crearPersonal(form);
+            console.log("Roles enviados:", formData.roles_asociados);
+            const data = await actualizarPersonal(
+                personaEditar.id_personal,
+                form
+            );
 
             if (data.success) {
-
-                alert('Personal registrado');
-
-                onClose();
-
-            } else {
 
                 alert(data.message);
             }
@@ -272,7 +216,7 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
 
             console.error(error);
 
-            alert('Error guardando Personal')
+            alert('Error actualizando personal')
         }
     };
 
@@ -286,53 +230,146 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
         }
     };
 
-    useEffect(() => {
+    const cargarPersonal = async () => {
+        
+        if (!personaEditar?.id_personal) return;
+        
+        try {
+
+            const response = await obtenerPersonalPorId(
+                personaEditar.id_personal
+            );
+
+            if (!response.success) return;
+
+            const personal = response.personal;
+
+            let colonia= '';
+            let municipioNombre = '';
+            let estadoNombre = '';
+            let cp = '';
+            let calle = '';
+
+            if (personal.direccion){
+                
+                const partes = personal.direccion.split(',');
+
+                colonia = 
+                    partes.find(p => p.includes('Col.'))
+                        ?.replace('Col.', '')
+                        .trim() || '';
+                
+                municipioNombre = 
+                    partes.find(p => p.includes('Mpio.'))
+                        ?.replace('Mpio.', '')
+                        .trim() || '';
+                
+                estadoNombre =
+                    partes.find(p => p.includes('Edo.'))
+                        ?.replace('Edo.', '')
+                        .trim() || '';
+
+                cp = 
+                    partes.find(p => p.includes('C.P.'))
+                        ?.replace('C.P.', '')
+                        .trim() || '';
+                
+                calle =
+                    partes.find(p => p.includes('Call.'))
+                        ?.replace('Call.', '')
+                        .trim() || '';
+            }
+
+            const estadoEncontrado = estados.find(
+                e => 
+                    e.nombre.toLowerCase() === 
+                    estadoNombre.toLowerCase()
+            );
+
+            let estadoId = '';
+            let municipioId = '';
+
+            if (estadoEncontrado) {
+
+                estadoId = estadoEncontrado.id;
+
+                const municipiosRes = await fetch(
+                    `/api/municipios/${estadoId}`
+                );
+
+                const municipiosData =
+                    await municipiosRes.json();
+                
+                setMunicipios(municipiosData);
+
+                const municipioEncontrado =
+                    municipiosData.find(
+                        m =>
+                            m.nombre.toLowerCase() ===
+                            municipioNombre.toLowerCase()
+                    );
+                
+                if (municipioEncontrado) {
+
+                    municipioId = municipioEncontrado.id;
+
+                    const coloniasRes = await fetch(
+                     `/api/colonias/${cp}/${municipioId}`
+                    );
+
+                    const coloniasData = 
+                        await coloniasRes.json();
+
+                    setColonias(coloniasData)
+                }
+            }
+
+            
+            setFormData({
+
+                nombre_completo: personal.nombre || '',
+                telefono: personal.telefono || '',
+                correo_personal: personal.correo || '',
+                clave_operativa: personal.clave_operativa || '',
+                contacto_emergencia: personal.contacto_emergencia || '',
+                roles_asociados: personal.roles_asociados || '',
+                estado_residencia: estadoId,
+                municipio: municipioId,
+                codigo_postal: cp,
+                colonia: colonia,
+                calle: calle, 
+
+                foto_perfil: {
+                    file: null,
+                    preview: personal.foto
+                        ? `${API_URL}/${personal.foto}`
+                        : null
+                }
+            });
+
+        } catch (error) {
+
+            console.error(
+                'Error cargando datos del personal: ',
+                error
+            );
+        }
+    };
+
+    useEffect(() =>{
 
         obtenerEstados();
+    }, []);
 
-        const cargarPersonal = async () => {
+    useEffect(() =>{
 
-            if (!personaEditar) return;
-
-            const data = await obtenerPersonalPorId(personaEditar);
-
-            if (data.success) {
-
-                const personal = data.personal;
-
-                setFormData({
-                    nombre_completo: personal.nombre_completo || '',
-                    telefono: personal.telefono || '',
-                    correo_personal: personal.correo_personal || '',
-                    clave_operativa: personal.clave_operativa || '',
-                    contacto_emergencia: personal.contacto_emergencia || '',
-                    licencia_manejo: personal.licencia_manejo || '',
-                    tipo_licencia: personal.tipo_licencia || '',
-                    licencia_vigencia: personal.licencia_vigencia || '',
-                    cursos_certificados: personal.cursos_certificados || '',
-                    cursos_vigencia: personal.cursos_vigencia || '',
-                    foto_perfil: {
-                        file: null,
-                        preview: personal.foto_perfil
-                            ? `${API_URL}/${personal.foto_perfil}`
-                            : null
-                    },
-                    roles_asociados: personal.roles_asociados || '',
-                    cedula_profecional: personal.cedula_profecional || '',
-                    base_asignada: personal.base_asignada || '',
-                    estado_residencia: personal.estado_residencia || '',
-                    municipio: personal.municipio || '',
-                    codigo_postal: personal.codigo_postal || '',
-                    colonia: personal.colonia || '',
-                    direccion: personal.direccion || '',
-                    turno: personal.turno || ''
-                });
-            }
-        };
-
-        cargarPersonal();
-
-    }, [personaEditar]);
+        if (
+            personaEditar?.id_personal &&
+            estados.length > 0
+        ) {
+            cargarPersonal();
+        }
+    }, [personaEditar, estados])
 
 
     const handleEstadoChange = async (e) => {
@@ -342,7 +379,8 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                 estado_residencia: estadoId,
                 municipio: '',
                 codigo_postal: '',
-                colonia: ''
+                colonia: '',
+                calle: ''
         }));
         setMunicipios([]);
         setColonias([]);
@@ -427,6 +465,18 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
         }
     };
 
+    useEffect (() =>{
+        const cargarRolesOp = async () =>{
+
+            const data = await ObtenerRolesOp();
+
+            if (data.success) {
+                setRolesOp(data.roles_op);
+            }
+        };
+
+        cargarRolesOp();
+    }, []);
 
 
     if(!isOpen) return null;
@@ -443,7 +493,6 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                             Registro Nuevo Personal
                         </h2>
                         <button onClick={(e) =>{
-                            limpiarFormulario();
                             onClose();
 
                         }} className="p-2 hover:bg-gray-500/20 rounded-full cursor-pointer">
@@ -474,7 +523,7 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                                             <input 
                                                 type="text" 
                                                 name="nombre_completo"
-                                                value={formData.nombre_completo}
+                                                value={formData.nombre_completo || ''}
                                                 onChange={handleChange}
                                                 placeholder="Ej. Javier López Hernández" 
                                                 className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
@@ -487,7 +536,7 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                                             <input 
                                                 type="text" 
                                                 name="telefono"
-                                                value={formData.telefono}
+                                                value={formData.telefono || ''}
                                                 onChange={handleChange}
                                                 placeholder="Ej. 77-1234-5678" 
                                                 className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
@@ -500,7 +549,7 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                                             <input 
                                                 type="text" 
                                                 name="correo_personal"
-                                                value={formData.correo_personal}
+                                                value={formData.correo_personal ||''}
                                                 onChange={handleChange}
                                                 placeholder="Ej. javier_lop@gmail.com" 
                                                 className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
@@ -509,15 +558,62 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                                         </div>
 
                                         <div>
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Clave operativa</label>
+                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                                                Clave operativa
+                                            </label>
 
-                                            <select name="clave_operativa"
-                                                    value={formData.clave_operativa ? formData.clave_operativa.split(' - ')[0] : ''}
-                                                    onChange={handleClaveOperativaChange}
-                                                    className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-400 text-gray-600'}`}>
-                                                <option value="">Seleccionar Clave...</option>
-                                                {ClavesAdmin.map((Rol, index) => (<option key={index} value={Rol}>{Rol}</option>))}
-                                            </select>
+                                            {formData.clave_operativa?.trim() !== '' ? (
+
+                                                <div className="relative mt-1">
+                                                    <input 
+                                                        type="text"
+                                                        name="clave_operativa"
+                                                        value={formData.clave_operativa || ''}
+                                                        onChange={handleChange}
+                                                        className={`w-full p-1.5 pr-22 text-xs rounded-lg border bg-transparent outline-none
+                                                            ${darkMode ? 'border-gray-700 text-white bg-gray-800/20' : 'border-gray-300 text-gray-700 bg-gray-50'}`}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setFormData(prev => ({ ...prev, clave_operativa: ''}))}
+                                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] uppercase font-bold tracking-wider px-2 py-1 bg-gray-500/20 hover:bg-gray-500/40 rounded-md transition-colors cursor-pointer text-gray-400"
+                                                    >
+                                                        Cambiar
+                                                    </button>
+                                                </div>
+                                            ) : (
+
+                                                <select
+                                                    name="clave_operativa"
+                                                    value={formData.clave_operativa || ''}
+                                                    onChange={(e) => {
+                                                        const claveSeleccionada = e.target.value;
+                                                        if (!claveSeleccionada) {
+                                                            setFormData(prev => ({ ...prev, clave_operativa: ""}));
+                                                            return;
+                                                        }
+
+                                                        const nombreLimpio = obtenerNombreClave(formData.nombre_completo);
+
+                                                        const nuevaClaveConNombre = nombreLimpio ? `${claveSeleccionada}-${nombreLimpio}` : claveSeleccionada;
+
+                                                        setFormData(prev => ({
+                                                            ...prev,
+                                                            clave_operativa: nuevaClaveConNombre
+                                                        }));
+                                                    }}
+                                                    className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-400 text-gray-600'}`}
+                                                >
+                                                    <option value="" e={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                                                        Seleccionar Clave...
+                                                    </option>   
+                                                    {ClavesAdmin.map((clave, index) =>(
+                                                        <option key={index} value={clave} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                                                            {clave}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            )}      
                                         </div>
 
                                         <div>
@@ -525,7 +621,7 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                                             <input 
                                                 type="text" 
                                                 name="contacto_emergencia"
-                                                value={formData.contacto_emergencia}
+                                                value={formData.contacto_emergencia || ''}
                                                 onChange={handleChange}
                                                 placeholder="Ej. 77-1234-5678" 
                                                 className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
@@ -539,136 +635,58 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                             <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
                                 ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
                             }`}>
-
-                                <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                                    <MapPinned className="w-5 h-5 text-teal-700"/> Direccion de Residencia
-                                </h3>
-
-                                <div className="space-y-4">
-
-                                    <div>
-                                        <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
-                                            Estado
-                                        </label>
-                                        <select name="estado_residencia" value={formData.estado_residencia} onChange={handleEstadoChange}
-                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
-                                            <option value="" disabled>Selecciones un estado</option> 
-                                            {estados.map(estado => (
-                                                <option key={estado.id} value={estado.id}>{estado.nombre}</option>
-                                            ))}   
-                                        </select>
-                                    </div>
-
-                                    <div>
-                                        <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
-                                            Municipio
-                                        </label>
-                                        <select name="municipio" value={formData.municipio} onChange={handleMunicipioChange}
-                                            disabled={!formData.estado_residencia}
-                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
-                                                <option value="" disabled>Seleccione un municipio</option>
-                                                {municipios.map(m => (
-                                                    <option key={m.id} value={m.id}>{m.nombre}</option>
-                                                ))}
-                                            </select>
-                                    </div>
-
-                                    <div>
-                                        <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
-                                            Código Postal
-                                        </label>
-                                        <input type="text" name="codigo_postal" value={formData.codigo_postal} onChange={handleCodigoPostal}
-                                            maxLength="5" placeholder="Ej. 67173" disabled={!formData.municipio}
-                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} />
-                                        {cargandoCP && <span className="text-xs text-gray-400">Buscando...</span>}
-                                    </div>
-
-                                    <div>
-                                        <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
-                                            Colonia / Asentamiento
-                                        </label>
-                                        <select name="colonia" value={formData.colonia} onChange={handleChange}
-                                            disabled={colonias.length === 0}
-                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
-                                            <option value="" disabled>{colonias.length === 0 ? 'Primero ingrese un CP' : 'Seleccione una colonia'}</option>
-                                            {colonias.map(col => (
-                                                <option key={col.id} value={col.colonia}>{col.colonia} {col.tipo ? `(${col.tipo})` : ''}</option>
-                                            ))}
-                                            </select>
-                                    </div>                                    
-                                </div>                    
-
-                            </div>
-
-                            <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
-                                ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
-                            }`}>
                                 
                                 <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                                    <FileSearchCorner className="w-4 h-4 text-blue-500"/> Cursos y certificaciones
+                                    <LayoutList className="w-4 h-4 text-teal-700"/> Roles
                                 </h3>
 
                                 <div className="space-y-4">
 
                                     <div className="grid grid-cols-2 gap-4">
-                                        <div>
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Cursos / certificados</label>
-                                            <input 
-                                                type="text" 
-                                                name="cursos_certificados"
-                                                value={formData.cursos_certificados}
-                                                onChange={handleChange}
-                                                placeholder="Ej. BLS, ALS, Etc." 
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
-                                            />
-                                        </div>
-                                        
-                                        <div>
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Vigencia certificado</label>
-                                            <input 
-                                                type="date" 
-                                                name="cursos_vigencia"
-                                                value={formData.cursos_vigencia}
-                                                onChange={handleChange}
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}
+                                        <div className="col-span-2"> 
+                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                                Roles Asociados
+                                            </label>
+                                            
+                                            <div className={`mt-1 p-3 rounded-xl border grid grid-cols-2 gap-2 max-h-40 overflow-y-auto
+                                                ${darkMode ? 'border-gray-700 bg-gray-900/50 text-white' : 'border-gray-400 bg-white text-gray-800'}`}
+                                            >
+                                                {rolesOp.map((rol) => {
                                                     
-                                                    [&::-webkit-calendar-picker-indicator]:relative
-                                                    ${darkMode ? '[&::-webkit-calendar-picker-indicator]:invert' : ''}
-                                                `} 
-                                            />
+                                                    const idRol = Number(rol.id_rol)
+
+                                                    const isChecked = formData.roles_asociados.includes(idRol);
+
+                                                    return (
+                                                        <label 
+                                                            key={idRol} 
+                                                            className={`flex items-center space-x-2 text-xs font-semibold p-1.5 rounded-lg cursor-pointer transition-colors
+                                                                ${isChecked 
+                                                                    ? (darkMode ? 'bg-blue-600/20 text-blue-400' : 'bg-blue-50 text-blue-600') 
+                                                                    : (darkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100')
+                                                                }`}
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                value={idRol}
+                                                                checked={isChecked}
+                                                                onChange={(e) =>{
+                                                                    handleCheckboxChange(e);
+                                                                    console.log("Id del checkbox clickeado:", idRol, rol.nombre);
+                                                                }} 
+                                                                className="rounded border-gray-400 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                                                            />
+                                                            <span>{rol.nombre}</span>
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
-                                ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
-                            }`}>
-
-                                <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                                    <ClipboardPlus className="w-5 h-5 text-green-600"/> Datos Medicos
-                                </h3>
-
-                                <div className="space-y-4">
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="col-span-2">
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Cedula profecional</label>
-                                            <input 
-                                                type="text"
-                                                name="cedula_profecional"
-                                                value={formData.cedula_profecional}
-                                                onChange={handleChange}
-                                                placeholder="Ej. 15CM8459..." 
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                            
                         </div>
 
                         {/* Columna Derecha */}
@@ -749,153 +767,74 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                             }`}>
 
                                 <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                                    <Car className="w-5 h-5 text-orange-600"/> Licencia de conducción
+                                    <MapPinned className="w-5 h-5 text-teal-700"/> Direccion de Residencia
                                 </h3>
 
                                 <div className="space-y-4">
 
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="col-span-2">
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>No. de licencia</label>
-                                            <input 
-                                                type="text"
-                                                name="licencia_manejo"
-                                                value={formData.licencia_manejo}
-                                                onChange={handleChange}
-                                                placeholder="Ej. 15CM8459..." 
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Tipo licencia</label>
-                                            <input 
-                                                type="text" 
-                                                name="tipo_licencia"
-                                                value={formData.tipo_licencia}
-                                                onChange={handleChange}
-                                                placeholder="Ej. Tipo-A" 
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Vigencia licencia</label>
-                                            <input 
-                                                type="date" 
-                                                name="licencia_vigencia"
-                                                value={formData.licencia_vigencia}
-                                                onChange={handleChange}
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}
-                                                    
-                                                    [&::-webkit-calendar-picker-indicator]:relative
-                                                    ${darkMode ? '[&::-webkit-calendar-picker-indicator]:invert' : ''}
-                                                `} 
-                                            />
-                                        </div>
-
+                                    <div>
+                                        <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                            Estado
+                                        </label>
+                                        <select name="estado_residencia" value={formData.estado_residencia} onChange={handleEstadoChange}
+                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
+                                            <option value="" disabled>Selecciones un estado</option> 
+                                            {estados.map(estado => (
+                                                <option key={estado.id} value={estado.id}>{estado.nombre}</option>
+                                            ))}   
+                                        </select>
                                     </div>
-                                </div>
-                            </div>                          
 
-                            <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
-                                ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
-                            }`}>
-                                
-                                <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                                    <LayoutList className="w-4 h-4 text-teal-700"/> Roles
-                                </h3>
-
-                                <div className="space-y-4">
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="col-span-2"> 
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
-                                                Roles Asociados
-                                            </label>
-                                            
-                                            <div className={`mt-1 p-3 rounded-xl border grid grid-cols-2 gap-2 max-h-40 overflow-y-auto
-                                                ${darkMode ? 'border-gray-700 bg-gray-900/50 text-white' : 'border-gray-400 bg-white text-gray-800'}`}
-                                            >
-                                                {Roles.map((rol) => {
-                                                    // Convertimos el string de roles_asociados en un array para saber si este rol específico está seleccionado
-                                                    const rAsociados = formData.roles_asociados ? formData.roles_asociados.split(',').map(r => r.trim()) : [];
-                                                    const isChecked = rAsociados.includes(rol);
-
-                                                    return (
-                                                        <label 
-                                                            key={rol} 
-                                                            className={`flex items-center space-x-2 text-xs font-semibold p-1.5 rounded-lg cursor-pointer transition-colors
-                                                                ${isChecked 
-                                                                    ? (darkMode ? 'bg-blue-600/20 text-blue-400' : 'bg-blue-50 text-blue-600') 
-                                                                    : (darkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-100')
-                                                                }`}
-                                                        >
-                                                            <input
-                                                                type="checkbox"
-                                                                value={rol}
-                                                                checked={isChecked}
-                                                                onChange={handleCheckboxChange} 
-                                                                className="rounded border-gray-400 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
-                                                            />
-                                                            <span>{rol}</span>
-                                                        </label>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
+                                    <div>
+                                        <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                            Municipio
+                                        </label>
+                                        <select name="municipio" value={formData.municipio} onChange={handleMunicipioChange}
+                                            disabled={!formData.estado_residencia}
+                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
+                                                <option value="" disabled>Seleccione un municipio</option>
+                                                {municipios.map(m => (
+                                                    <option key={m.id} value={m.id}>{m.nombre}</option>
+                                                ))}
+                                            </select>
                                     </div>
-                                </div>
-                            </div>
 
-                            <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
-                                ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
-                            }`}>
-
-                                <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                                    <MapPin className="w-5 h-5 text-rose-400"/> Operación
-                                </h3>
-
-                                <div className="space-y-4">
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="col-span-2">
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Base asignada</label>
-                                            <input 
-                                                type="text"
-                                                name="base_asignada"
-                                                value={formData.base_asignada}
-                                                onChange={handleChange}
-                                                placeholder="Ej. PACHUCA GLOBAL" 
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
-                                            />
-                                        </div>
-                                        
-                                        <div className="col-span-2">
-                                            <label className={`text-[11px] font-medium tracking-wider ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
-                                                Asignar Turno
-                                            </label>
-                                                <select
-                                                    name="turno"
-                                                    value={formData.turno}
-                                                    onChange={handleChange}  
-                                                    className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'
-                                                }`}>
-                                                    <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                        Seleccionar...</option>
-                                                    {Turnos.map((turno, index) => (
-                                                        <option key={index} value={turno}>
-                                                            {turno}
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                        </div>
+                                    <div>
+                                        <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                            Código Postal
+                                        </label>
+                                        <input type="text" name="codigo_postal" value={formData.codigo_postal} onChange={handleCodigoPostal}
+                                            maxLength="5" placeholder="Ej. 67173" disabled={!formData.municipio}
+                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} />
+                                        {cargandoCP && <span className="text-xs text-gray-400">Buscando...</span>}
                                     </div>
-                                </div>
+
+                                    <div>
+                                        <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                            Colonia / Asentamiento
+                                        </label>
+                                        <select name="colonia" value={formData.colonia} onChange={handleChange}
+                                            disabled={colonias.length === 0}
+                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
+                                            <option value="" disabled>{colonias.length === 0 ? 'Primero ingrese un CP' : 'Seleccione una colonia'}</option>
+                                            {colonias.map(col => (
+                                                <option key={col.id} value={col.colonia}>{col.colonia} {col.tipo ? `(${col.tipo})` : ''}</option>
+                                            ))}
+                                            </select>
+                                    </div>
+                                    
+                                    <div>
+                                        <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                            Calle y Numero
+                                        </label>
+                                        <input type="text" name="calle" value={formData.calle} onChange={handleChange}
+                                            placeholder="Ej. Av. Reforma #123"
+                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} />
+                                    </div>
+
+
+                                </div>                    
+
                             </div>
 
                         </div>
@@ -907,7 +846,6 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
 
                     <button 
                         onClick={(e) =>{
-                            limpiarFormulario();
                             onClose();
                         }}        
                         className={`px-6 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer ${darkMode
@@ -919,8 +857,8 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
 
                     <button 
                         onClick={(e) =>{
-                            limpiarFormulario();
-                            guardarPersonal();
+                            actualizarRegistro();
+                            onClose();
                         }}        
                         className={`px-6 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer  ${darkMode
                             ? 'text-white bg-blue-900 hover:bg-blue-800' : 'text-white bg-slate-700 hover:bg-slate-500'}`}

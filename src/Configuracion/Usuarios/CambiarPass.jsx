@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { X, Key, Info, AlertCircle, ShieldCheck } from 'lucide-react';
-import EditarUsuario from './EditarUsuario';
+import { cambiarPasswordUsuario } from '../../services/usuariosService';
+
 
 const CambiarPassword = ({ isOpen, onClose, darkMode, usuarioEditar}) => {
+  const [cargando, setCargando] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [errorLength, setErrorLength] = useState(false);
@@ -33,23 +35,14 @@ const CambiarPassword = ({ isOpen, onClose, darkMode, usuarioEditar}) => {
         return;
     }
 
+    setCargando(true);
+
     try {
 
-        const response = await fetch(
-            `/api/usuarios/${usuarioEditar.id}/password`,
-            {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${localStorage.getItem('token')}`
-                },
-                body: JSON.stringify({
-                    password
-                })
-            }
+        const data = await cambiarPasswordUsuario(
+          usuarioEditar.id_usuario,
+          password
         );
-
-        const data = await response.json();
 
         if (data.success) {
 
@@ -67,7 +60,9 @@ const CambiarPassword = ({ isOpen, onClose, darkMode, usuarioEditar}) => {
 
         console.error(error);
 
-        alert('Error actualizando contraseña');
+        alert(error.message || 'Error actualizando contraseña');
+    } finally {
+      setCargando(false);
     }
   };
 
@@ -153,11 +148,18 @@ const CambiarPassword = ({ isOpen, onClose, darkMode, usuarioEditar}) => {
             onClick={handleGuardar}
             disabled={password.length < 6 || password !== confirmPassword}
             className={`px-10 py-3 rounded-2xl font-bold text-sm transition-all shadow-lg
-              ${password.length >= 6 && password === confirmPassword
-                ? 'bg-[#1e293b] text-white hover:bg-black scale-100 cursor-pointer' 
-                : 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-50 scale-95'}`}
+              ${cargando
+              ? 'bg-slate-400 text-gray-200 cursor-not-allowed' 
+                
+              : password.length >= 6 && password === confirmPassword
+                ? darkMode 
+                  ? 'text-white bg-blue-900 hover:bg-blue-800' 
+                  : 'text-white bg-slate-700 hover:bg-slate-500'
+                : 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-50 scale-95'
+              
+              }`}
           >
-            Guardar
+            {cargando ? 'Guardando...' : 'Guardar'}
           </button>
         </div>
       </div>

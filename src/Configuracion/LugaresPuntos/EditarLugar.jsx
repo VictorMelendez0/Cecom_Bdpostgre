@@ -1,0 +1,490 @@
+import React, {useState, useEffect} from "react";
+import {X, User, Hospital, MapPinned, Map} from 'lucide-react';
+import { actualizarUbicacion } from "../../services/ubicacionService";
+
+const initialFormData = {
+    nombre: '',
+    clave: '',
+    tipo: '',
+    municipio: '',
+    colonia: '',
+    estado: '',
+    calle: '',
+};
+
+const tipos = [
+    'Punto Fijo',
+    'Punto de Reunion',
+];
+
+const EditarLugar = ({ isOpen, onClose, darkMode, lugarEditar, recargarEditar}) => {
+
+    const [cargando, setCargando] = useState(false);
+    const [error, setError] = useState(false);
+    const [estados, setEstados] = useState([]);
+    const [municipios, setMunicipios] = useState([]);
+    const [colonias, setColonias] = useState([]);
+
+    const [formData, setFormData] = useState(initialFormData);
+
+    const CerrarYLimpiar = () => {
+        setFormData(initialFormData);
+        setError(false);
+        onClose();
+    };
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({
+            ...prev,
+            [name]: value
+        }));
+    };
+
+    const obtenerEstados = async () => {
+        try {
+            const response = await fetch('/api/estados');
+            const data = await response.json();
+            setEstados(data); 
+        } catch (error) {
+            console.error('Error al obtener estado', error);
+        }
+    };
+
+    useEffect(() => {
+        obtenerEstados();
+    }, []);
+
+    const handleEstadoChange = async (e) => {
+        const estadoId = e.target.value;
+            setFormData(prev => ({
+                ...prev,
+                estado: estadoId,
+                municipio: '',
+                colonia: ''
+            }));
+            setMunicipios([]);
+            setColonias([]);
+
+            if (!estadoId) return;
+
+            try {
+                const response = await fetch(`/api/municipios/${estadoId}`);
+                const data = await response.json();
+                setMunicipios(data); 
+            } catch (error) {
+                console.error('Erro al obtener municipios', error);
+            }
+    };
+
+    const handleMunicipioChange = async (e) => {
+        const municipioId = e.target.value;
+        setFormData(prev => ({
+            ...prev,
+            municipio: municipioId,
+            colonia: ''
+        }));
+        setColonias([]);
+
+        if (!municipioId) return;
+
+        try {
+            const response = await fetch(`/api/colonias/${municipioId}`);
+            const data = await response.json();
+            setColonias(data);
+        } catch (error) {
+            console.error('Error al obtener colonias por municipio', error)
+        }
+    };
+
+    const GuardarLugar = async () => {
+        setCargando(true);
+
+        try {
+
+            const estadoSeleccionado = estados.find(e => Number(e.id) === Number(formData.estado))?.nombre || '';
+            const municipioSeleccionado = municipios.find(m => Number(m.id) === Number(formData.municipio))?.nombre || '';
+            const coloniaSeleccionadaObj = colonias.find(colonia => Number(colonia.id) === Number(formData.colonia));
+
+            const coloniaSeleccionada = coloniaSeleccionadaObj?.colonia || '';
+            const tipoColoniaSeleccionada = coloniaSeleccionadaObj?.tipo || '';
+
+
+            const direccion = [
+                formData.calle ? `C. ${formData.calle}` : '',
+                coloniaSeleccionada ? `Col. ${coloniaSeleccionada}${tipoColoniaSeleccionada ? ` (${tipoColoniaSeleccionada})` : '' }`
+                : ''
+            ].filter(Boolean).join(', ');
+
+            const response = await actualizarUbicacion(lugarEditar.id_ubicacion, {
+                nombre: formData.nombre,
+                clave: formData.clave,
+                tipo: formData.tipo,
+                direccion,
+                municipio: municipioSeleccionado,
+                estado: estadoSeleccionado
+            });
+
+            if (response.success) {
+
+                alert(response.message);
+
+                CerrarYLimpiar();
+            }
+
+        } catch (error) {
+
+            console.error(error);
+
+            alert(
+                error.message || 'Error al registrar ubicacion'
+            );
+
+        } finally {
+            setCargando(false);
+        }
+    };
+
+    useEffect(() => {
+
+        if(!lugarEditar || estados.length === 0) return;
+
+        const normalizar = (texto = '') =>
+            texto.trim().toLowerCase();
+
+        const cargarDatos = async () => {
+            let calle = '';
+            let colonia = '';
+            let tipoColonia = '';
+
+            if (lugarEditar.direccion) {
+                const partes = lugarEditar.direccion.split(',');
+
+                calle = 
+                    partes.find(p => p.includes('C.'))
+                        ?.replace('C.', '')
+                        .trim() || '';
+                
+                const coloniaTexto =
+                    partes.find(p => p.includes('Col.'))
+                        ?.replace('Col.', '')
+                        .trim() || '';
+                
+                const match = coloniaTexto.match(/^(.*?)\s*\((.*?)\)$/);
+
+                if (match) {
+                    colonia = match[1].trim();
+                    tipoColonia = match[2].trim();
+                } else {
+                    colonia = coloniaTexto;
+                }
+            }
+
+            const estadoEncontrado = estados.find(
+                e => normalizar(e.nombre) === normalizar(lugarEditar.estado)
+            );
+
+            let estadoId = '';
+            let municipioId = '';
+            let coloniaId = '';
+
+            if (estadoEncontrado) {
+                estadoId = estadoEncontrado.id;
+
+                const municipiosRes = await fetch(`/api/municipios/${estadoId}`);
+                const municipiosData = await municipiosRes.json();
+
+                setMunicipios(municipiosData);
+
+                const municipioEncontrado = municipiosData.find(
+                    m => normalizar(m.nombre) === normalizar(lugarEditar.municipio)
+                );
+
+                if (municipioEncontrado) {
+                    municipioId = municipioEncontrado.id;
+
+                    const coloniasRes = await fetch(`/api/colonias/${municipioId}`);
+                    const coloniasData = await coloniasRes.json();
+
+                    setColonias(coloniasData);
+
+                    const coloniaEncontrada = coloniasData.find(col =>{
+                        const mismoNombre = normalizar(col.colonia) === normalizar(colonia);
+
+                        const mismoTipo = 
+                            tipoColonia
+                                ? normalizar(col.tipo) === normalizar(tipoColonia)
+                                : true;
+                        
+                        return mismoNombre && mismoTipo;
+                    });
+
+                    if (coloniaEncontrada) {
+                        coloniaId = coloniaEncontrada.id; 
+                    }
+                }
+            }
+
+            setFormData({
+                nombre: lugarEditar.nombre || '',
+                clave: lugarEditar.clave || '',
+                tipo: lugarEditar.tipo || '',
+                estado: estadoId,
+                municipio: municipioId,
+                colonia: coloniaId,
+                calle
+            });
+        };
+
+        cargarDatos();
+
+    }, [lugarEditar, estados]);
+
+
+    if (!isOpen) return null;
+
+    return(
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+            <div className={`w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl shadow-2xl overflow-hidden
+                ${darkMode ? 'bg-[#0b1120] border border-gray-800' : 'bg-white'}`}>
+                
+                {/*Cabecera*/}
+                <div className={`px-6 py-4 border-b flex justify-between items-center shrink-0 
+                    ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
+                    
+                    <h2 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
+                        Edición de lugares y puntos fijos
+                    </h2>
+
+                    <button onClick={onClose} className="p-2 hover:bg-gray-500/20 rounded-full cursor-pointer">
+                        <X className="w-5 h-5 text-gray-400"/>
+                    </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        
+                        {/*Columna izquierda*/}
+                        <div className="space-y-6">
+
+                            <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
+                                ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
+                            }`}>
+                                
+                                <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
+                                    <Map className="w-4 h-4 text-cyan-700"/> Datos principales
+                                </h3>
+
+                                <div className="space-y-4">
+
+                                    <div className="grid grid-cols-1 gap-4">
+
+                                        <div>
+                                            <label className={`text-[12px] font-bold tracking-wider ml-1
+                                                ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                                    Nombre del lugar
+                                            </label>
+                                            <input 
+                                                type="text"
+                                                name="nombre"
+                                                value={formData.nombre || ""}
+                                                onChange={handleChange}
+                                                placeholder="Ej. TERAPIA MOVIL AMBULANCIAS"
+                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
+                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className={`text-[12px] font-bold tracking-wider ml-1
+                                                ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                                    Clave
+                                            </label>
+                                            <input 
+                                                type="text"
+                                                name="clave"
+                                                value={formData.clave || ""}
+                                                onChange={handleChange}
+                                                placeholder="Ej. 58-TMA"
+                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
+                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className={`text-[12px] font-bold tracking-wider ml-1
+                                                ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                                    Tipo de lugar
+                                            </label>
+                                            <select
+                                                name="tipo"
+                                                value={formData.tipo}
+                                                onChange={handleChange}
+                                                className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 
+                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}
+                                            >
+                                                <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Seleccione un tipo de lugar</option>
+                                                {tipos.map((tipo, index) => (
+                                                    <option
+                                                        key={index}
+                                                        value={tipo}
+                                                        className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}
+                                                    >
+                                                        {tipo}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div className="space-y-6">
+
+                            <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
+                                ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
+                            }`}>
+
+                                <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 
+                                    ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}
+                                >
+                                    <MapPinned className="w-5 h-5 text-teal-700"/> Direccion del lugar
+                                </h3>
+
+                                <div className="space-y-4">
+
+                                    <div>
+                                        <label className={`text-[12px] font-bold tracking-wider ml-1 
+                                            ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                                Estado
+                                        </label>
+                                        <select
+                                            name="estado"
+                                            value={formData.estado}
+                                            onChange={handleEstadoChange}
+                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 
+                                                ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}
+                                        >
+                                            <option value="" disabled className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Selecciones un estado</option> 
+                                            {estados.map(estado => (
+                                                <option 
+                                                    key={estado.id}
+                                                    value={estado.id}
+                                                    className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}
+                                                >
+                                                    {estado.nombre}
+                                                </option> 
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className={`text-[12px] font-bold tracking-wider ml-1 
+                                            ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                                Municipio
+                                        </label>
+                                        <select
+                                            name="municipio"
+                                            value={formData.municipio}
+                                            onChange={handleMunicipioChange}
+                                            disabled={!formData.estado}
+                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 
+                                                ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}
+                                        >
+                                            <option value="" disabled className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Selecciones un municipio</option> 
+                                            {municipios.map(mun => (
+                                                <option 
+                                                    key={mun.id}
+                                                    value={mun.id}
+                                                    className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}
+                                                >
+                                                    {mun.nombre}
+                                                </option> 
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className={`text-[12px] font-bold tracking-wider ml-1 
+                                            ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                                Colonia / Asentamiento
+                                        </label>
+                                        <select
+                                            name="colonia"
+                                            value={formData.colonia}
+                                            onChange={handleChange}
+                                            disabled={!formData.municipio}
+                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 
+                                                ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}
+                                        >
+                                            <option value="" disabled className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Selecciones un estado</option> 
+                                            {colonias.map(col => (
+                                                <option 
+                                                    key={col.id}
+                                                    value={col.id}
+                                                    className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}
+                                                >
+                                                    {col.colonia} {col.tipo ? `(${col.tipo})` : ''}
+                                                </option> 
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className={`text-[12px] font-bold tracking-wider ml-1 
+                                            ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}
+                                        >
+                                            Calle y numero
+                                        </label>
+                                        <input 
+                                            type="text" 
+                                            name="calle"
+                                            value={formData.calle || ''}
+                                            onChange={handleChange}
+                                            placeholder="Ej. Av. Reforma #123"
+                                            className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 
+                                                ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div className={`px-8 py-4 border-t flex justify-end gap-3 shrink-0 ${darkMode
+                    ? 'bg-[#111827] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
+
+                    <button
+                        onClick={onClose}
+                        className={`px-6 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer ${darkMode
+                            ? 'text-white hover:text-gray-500' 
+                            : 'text-gray-800 hover:bg-gray-200'}`}
+                    >
+                        Cancelar
+                    </button>
+
+                    <button
+                        onClick={GuardarLugar}
+                        className={`px-6 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer  
+                            ${cargando 
+                                ? 'bg-slate-400 text-gray-200 cursor-not-allowed'
+                                : darkMode
+                                    ? 'text-white bg-blue-900 hover:bg-blue-800' 
+                                    : 'text-white bg-slate-700 hover:bg-slate-500'
+                            }`}
+                    >
+                        {cargando ? 'Guardando...' : 'Guardar'}
+                    </button>
+                </div>
+
+                
+                    
+            </div>
+        </div>
+    );
+};
+
+export default EditarLugar;

@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo, useCallback} from 'react';
 import { Ambulance, Activity, AlertTriangle, LogOut, ChartNoAxesCombined, Settings, 
   User, Moon, Sun, Clock, Siren, Hourglass, CalendarDays, CalendarClock, 
   Building,  Hospital, CircleDollarSign, HeartHandshake, TicketCheck,
-  Menu, X, Clipboard, MoveRight, ChevronDown} from 'lucide-react'; 
+  Menu, X, Clipboard, MoveRight, FileText,
+  PrinterCheck} from 'lucide-react'; 
 import { useNavigate } from 'react-router-dom';
 import AgregarSolicitante from './Agregar_Sol';
 import AgregarEstado from './Agrgar_Estado';
@@ -10,6 +11,7 @@ import CardSeguimiento from './CardSeguimiento';
 import AsignarUnidad from './AsignarUnidad';
 import Seguimiento from './Seguimiento';
 import KPIUnidades from '../../components/KPIUnidades';
+import Sidebar from '../../components/Sidebar';
 
 const ESTADOS_MAPA = {
   'EN_SERVICIO': { label: 'Activo', color: 'text-green-400 dark:text-emerald-500', bg: 'bg-emerald-500', pulse: 'animate-pulse' },
@@ -430,68 +432,14 @@ const FoliosImss = () => {
   return (
     <div className={`flex min-h-screen transition-colors duration-500 ${darkMode ? 'bg-[#050a18] text-white' : 'bg-white text-gray-900'}`}>
       
-      {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm"
-        onClick={() => setSidebarOpen(false)}/>
-      )}
-
-        {/* SIDEBAR */}
-        <aside className={`w-56 sm:w-64 fixed h-full shadow-xl border-r z-50 transition-transform duration-300 flex flex-col
-            ${darkMode ? 'bg-[#0b1120] border-gray-800' : 'bg-white border-gray-100'}
-            ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}> 
-
-            <div className="p-4 sm:p-6 pb-2">
-                <div className="flex items-center justify-between mb-3 sm:mb-4">
-                    <h1 className={`text-lg sm:text-xl font-bold tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>CECOM OS</h1>
-                    <button onClick={() => setSidebarOpen(false)} className='lg:hidden p-2 text-gray-500'>
-                    <X className="w-5 h-5 sm:w-6 h-6" />
-                    </button>
-                </div>
-            </div>
-
-            <nav className="flex-1 overflow-y-auto px-4 sm:px-6 py-2 space-y-1">
-                <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mb-2">Principal</p>
-                <button className={`flex items-center gap-3 w-full p-2 sm:p-2.5 rounded-lg sm:rounded-xl transition-all duration-300 group cursor-pointer
-                    ${darkMode ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:bg-gray-50'}`}
-                    onClick={() => handleNavigation('/dashboard')}>
-                    <ChartNoAxesCombined className="w-4 h-4 sm:w-5 h-5 shrink-0" color="#00D6C1" />
-                    <span className="text-xs sm:text-sm truncate">Panel de Control</span>
-                </button>
-                
-                <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mt-4 mb-2">Operación</p>
-                <NavItem icon={Hospital} label="IMSS" color="#4CAE6B" darkMode={darkMode} onClick={() => handleNavigation('/folios-imss')} />
-                <NavItem icon={CircleDollarSign} label="Privados" color="#EFB810" darkMode={darkMode} onClick={() => handleNavigation('/privados')} />
-                <NavItem icon={Building} label="Aseguradoras" color="#C678ED" darkMode={darkMode} onClick={() => handleNavigation('/aseguradoras')} />
-                <NavItem icon={TicketCheck} label="Eventos" color="#1B70C5" darkMode={darkMode} onClick={() => handleNavigation('/eventos')} />
-
-                <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mt-4 mb-2">Gestión</p>
-                <NavItem icon={Ambulance} label="Unidades" color="#DB0000" darkMode={darkMode} onClick={() => handleNavigation('/unidades_vista')} />
-                <NavItem icon={HeartHandshake} label="Apoyos" color="#F25FF2" darkMode={darkMode} onClick={() => handleNavigation('/apoyos')} />
-                <NavItem icon={AlertTriangle} label="Incidencias" color="#f23c4d" darkMode={darkMode} onClick={() => handleNavigation('/incidencias')} />
-                <NavItem icon={Clipboard} label="Novedades" color="#A67030" darkMode={darkMode} onClick={() => handleNavigation('/novedades')} />
-                <NavItem icon={Settings} label="Config" color="#8F85BC" darkMode={darkMode} onClick={() => handleNavigation('/configuracion')} />
-            </nav>
-
-            {/* PIE DE PÁGINA: Fijo abajo */}
-            <div className={`p-3 sm:p-4 border-t ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
-                <div className={`flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 sm:py-3 mb-2 rounded-lg sm:rounded-xl border ${
-                    darkMode ? 'bg-gray-900/50 border-gray-800' : 'bg-gray-100 border-gray-200'
-                }`}>
-                    <Clock className="w-3 h-3 sm:w-4 h-4 text-blue-500 shrink-0" />
-                    <div className="min-w-0">
-                    <p className="text-xs sm:text-sm font-mono font-bold leading-none truncate">{hora}</p>
-                    <p className="text-[8px] sm:text-[9px] opacity-70 uppercase mt-0.5 truncate">{fecha}</p>
-                    </div>
-                </div>
-                <button onClick={() => window.location.href = '/'} className="flex items-center gap-2 sm:gap-3 w-full p-2 sm:p-2.5 rounded-lg sm:rounded-xl text-gray-500 hover:text-[#EC6F7C] hover:bg-[#EC6F7C]/10 transition-all cursor-pointer">
-                    <LogOut className="w-3 h-3 sm:w-4 h-4 shrink-0" /> 
-                    <span className="text-xs sm:text-sm font-medium truncate">Cerrar Sesión</span>
-                </button>
-            </div>
-        </aside>
+        <Sidebar
+            darkMode={darkMode}
+            sidebarOpen={sidebarOpen}
+            setSidebarOpen={setSidebarOpen}
+        />
 
         {/* CONTENIDO PRINCIPAL*/}
-        <main className="flex-1 flex flex-col min-w-0 lg:ml-56 sm:lg:ml-64 w-full">
+        <main className="flex-1 flex flex-col min-w-0 lg:ml-56 lg:ml-64 w-full">
             
             <header className={`sticky top-0 z-20 flex justify-between items-center p-3 sm:p-4 md:p-6 transition-colors duration-500 border-b ${
             darkMode ? 'bg-[#050a18]/80 border-gray-800 backdrop-blur-md': 'bg-white/80 border-gray-100 backdrop-blur-md'
@@ -732,18 +680,18 @@ const FoliosImss = () => {
                                     darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
                                 }`}>
                                     {/* Cabecera */}
-                                    <div className={`px-4 py-3 border-b ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
+                                    <div className={`px-4 py-2 border-b ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
                                         <h1 className={`text-sm font-bold ${darkMode ? 'text-white' : 'text-gray-800'}`}>
                                             Paciente
                                         </h1>
                                     </div>
 
                                     {/* Cuerpo del Formulario */}
-                                    <div className="p-4 grid grid-cols-1 gap-4">
+                                    <div className="p-4 grid grid-cols-1 gap-3">
                                         
                                         {/* Input Nombre - Ocupa todo el ancho siempre */}
                                         <div className="flex flex-col gap-1.5">
-                                            <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                                            <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
                                                 Nombre del Paciente
                                             </label>
                                             <input
@@ -762,7 +710,7 @@ const FoliosImss = () => {
                                         {/* Fila de Fecha y Edad - En móviles uno abajo del otro, en SM a los lados */}
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <div className="flex flex-col gap-1.5">
-                                                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                                                <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
                                                     Fecha de Nacimiento
                                                 </label>
                                                 <input 
@@ -778,7 +726,7 @@ const FoliosImss = () => {
                                             </div>
 
                                             <div className="flex flex-col gap-1.5">
-                                                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                                                <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
                                                     Edad del Paciente
                                                 </label>
                                                 <input 
@@ -799,7 +747,7 @@ const FoliosImss = () => {
                                         {/* Fila de NSS y Habitación */}
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <div className="flex flex-col gap-1.5">
-                                                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                                                <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
                                                     NSS
                                                 </label>
                                                 <input 
@@ -814,7 +762,7 @@ const FoliosImss = () => {
                                             </div>
 
                                             <div className="flex flex-col gap-1.5">
-                                                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                                                <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
                                                     Habitación / Cama
                                                 </label>
                                                 <input
@@ -831,7 +779,7 @@ const FoliosImss = () => {
 
                                         {/* Diagnóstico */}
                                         <div className="flex flex-col gap-1.5">
-                                            <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                                            <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
                                                 Diagnóstico del Paciente
                                             </label>
                                             <input 
@@ -847,7 +795,7 @@ const FoliosImss = () => {
 
                                         {/* Notas - Cambiado a textarea para mejor UX */}
                                         <div className="flex flex-col gap-1.5">
-                                            <label className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                                            <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
                                                 Notas
                                             </label>
                                             <textarea
@@ -1021,38 +969,39 @@ const FoliosImss = () => {
                                         </div>   
                                                                      
                                         {/* Nota: Para el campo "Diagnóstico" o "Nota" que ocupan todo el ancho, usa col-span-2 */}
-
-                                        {/*Lista de Prioridad*/}
-                                        <div className="flex flex-col gap-1">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Prioridad
-                                        </label>
-                                            <select
-                                                value={prioridadSelec || ''}
-                                                onChange={(e) => setPrioridadSelect(e.target.value)}  
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all ${
-                                                darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}>
-                                                <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                    {cargando ? 'Cargando...' : 'Seleccionar Prioridad...'}</option>
-                                                {Prioridad.map((opcion, index) => (
-                                                    <option key={index} value={opcion} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                        {opcion}
-                                                    </option>
-                                                ))}
-                                            </select>                                 
-                                        </div>   
-                                        {/*Boton Siguiente*/}
-                                        <div className="flex flex-col gap-1">
-                                            <button className={`flex items-center justify-center gap-3 w-full p-2.5 rounded-xl transition-all duration-300 group cursor-pointer
-                                                ${darkMode ? 'text-black bg-white hover:opacity-80' : 'text-white bg-[#004E85] hover:opacity-80'}`}
-                                                onClick={() => {
-                                                                setIsEstadoOpen(true);
-                                                                setMenuSolicitante(false);
-                                                            }}>
-                                                <span className="text-sm foun-bold">Siguiente</span>
-                                                <MoveRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
-                                            </button>                        
+                                        <div className="flex flex-col md:flex-row items-strech md:items-end gap-3 w-full">
+                                            {/*Lista de Prioridad*/}
+                                            <div className="flex flex-col gap-1 w-full md:flex-1">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Prioridad
+                                                </label>
+                                                    <select
+                                                        value={prioridadSelec || ''}
+                                                        onChange={(e) => setPrioridadSelect(e.target.value)}  
+                                                        className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all ${
+                                                        darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
+                                                    }`}>
+                                                        <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                                                            {cargando ? 'Cargando...' : 'Seleccionar Prioridad...'}</option>
+                                                        {Prioridad.map((opcion, index) => (
+                                                            <option key={index} value={opcion} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                                                                {opcion}
+                                                            </option>
+                                                        ))}
+                                                    </select>                                 
+                                            </div>   
+                                            {/*Boton Siguiente*/}
+                                            <div className="w-full md:w-auto md:flex-srink-0">
+                                                <button className={`flex items-center justify-center gap-3 w-full p-1.5 rounded-xl transition-all duration-300 group cursor-pointer
+                                                    ${darkMode ? 'text-white bg-blue-900 hover:bg-blue-800' : 'text-white bg-slate-700 hover:bg-slate-500'}`}
+                                                    onClick={() => {
+                                                                    setIsEstadoOpen(true);
+                                                                    setMenuSolicitante(false);
+                                                                }}>
+                                                    <span className="text-sm foun-bold">Siguiente</span>
+                                                    <MoveRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
+                                                </button>                        
+                                            </div>
                                         </div>   
                                     </div>
                                 </div>
@@ -1145,8 +1094,11 @@ const FoliosImss = () => {
                                             </span>
                                         </td>
                                         <td className="py-4 px-2 text-right">
-                                            <button className="p-2 hover:bg-blue-500/20 rounded-lg transition-colors">
-                                                <ChevronDown className="w-4 h-4 text-blue-400" />
+                                            <button title='Ver reporte' className="p-2 hover:bg-blue-500/10 rounded-lg transition-colors">
+                                                <FileText className="w-4 h-4 text-blue-400" />
+                                            </button>
+                                            <button className="p-2 hover:bg-rose-500/10 rounded-lg transition-all">
+                                                <PrinterCheck className="w-4 h-4 text-rose-400" />
                                             </button>
                                         </td>
                                     </tr>

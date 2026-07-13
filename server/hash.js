@@ -2,7 +2,7 @@ const bcrypt = require('bcrypt');
 
 async function generarHash() {
 
-    const password = 'operador1234';
+    const password = 'Miguel2014';
 
     const hash = await bcrypt.hash(password, 10);
 

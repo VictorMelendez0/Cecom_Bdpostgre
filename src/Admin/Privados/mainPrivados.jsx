@@ -13,6 +13,7 @@ import CargarCotizaciones from './CargarCotcizaciones';
 import AsignarUnidadPriv from './AsignarUnidadPriv';
 import SeguimientoPriv from './SeguimientoPriv';
 import KPIUnidades from '../../components/KPIUnidades';
+import Sidebar from '../../components/Sidebar';
 
 const ESTADOS_MAPA = {
   'EN_SERVICIO': { label: 'Activo', color: 'text-green-400 dark:text-emerald-500', bg: 'bg-emerald-500', pulse: 'animate-pulse' },
@@ -605,65 +606,11 @@ const MainPrivados = () => {
   return (
     <div className={`flex min-h-screen transition-colors duration-500 ${darkMode ? 'dark bg-[#050a18] text-white' : 'bg-white text-gray-900'}`}>
       
-      {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm"
-        onClick={() => setSidebarOpen(false)}/>
-      )}
-
-        {/* SIDEBAR */}
-        <aside className={`w-56 sm:w-64 fixed h-full shadow-xl border-r z-50 transition-transform duration-300 flex flex-col
-            ${darkMode ? 'bg-[#0b1120] border-gray-800' : 'bg-white border-gray-100'}
-            ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}> 
-
-            <div className="p-4 sm:p-6 pb-2">
-                <div className="flex items-center justify-between mb-3 sm:mb-4">
-                    <h1 className={`text-lg sm:text-xl font-bold tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>CECOM OS</h1>
-                    <button onClick={() => setSidebarOpen(false)} className='lg:hidden p-2 text-gray-600'>
-                    <X className="w-5 h-5 sm:w-6 h-6" />
-                    </button>
-                </div>
-            </div>
-
-            <nav className="flex-1 overflow-y-auto px-4 sm:px-6 py-2 space-y-1">
-                <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mb-2">Principal</p>
-                <button className={`flex items-center gap-3 w-full p-2 sm:p-2.5 rounded-lg sm:rounded-xl transition-all duration-300 group cursor-pointer
-                    ${darkMode ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:bg-gray-50'}`}
-                    onClick={() => handleNavigation('/dashboard')}>
-                    <ChartNoAxesCombined className="w-4 h-4 sm:w-5 h-5 shrink-0" color="#00D6C1" />
-                    <span className="text-xs sm:text-sm truncate">Panel de Control</span>
-                </button>
-                
-                <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mt-4 mb-2">Operación</p>
-                <NavItem icon={Hospital} label="IMSS" color="#4CAE6B" darkMode={darkMode} onClick={() => handleNavigation('/folios-imss')} />
-                <NavItem icon={CircleDollarSign} label="Privados" color="#EFB810" darkMode={darkMode} onClick={() => handleNavigation('/privados')} />
-                <NavItem icon={Building} label="Aseguradoras" color="#C678ED" darkMode={darkMode} onClick={() => handleNavigation('/aseguradoras')} />
-                <NavItem icon={TicketCheck} label="Eventos" color="#1B70C5" darkMode={darkMode} onClick={() => handleNavigation('/eventos')} />
-
-                <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mt-4 mb-2">Gestión</p>
-                <NavItem icon={Ambulance} label="Unidades" color="#DB0000" darkMode={darkMode} onClick={() => handleNavigation('/unidades_vista')} />
-                <NavItem icon={HeartHandshake} label="Apoyos" color="#F25FF2" darkMode={darkMode} onClick={() => handleNavigation('/apoyos')} />
-                <NavItem icon={AlertTriangle} label="Incidencias" color="#f23c4d" darkMode={darkMode} onClick={() => handleNavigation('/incidencias')} />
-                <NavItem icon={Clipboard} label="Novedades" color="#A67030" darkMode={darkMode} onClick={() => handleNavigation('/novedades')} />
-                <NavItem icon={Settings} label="Config" color="#8F85BC" darkMode={darkMode} onClick={() => handleNavigation('/configuracion')} />
-            </nav>
-
-            {/* PIE DE PÁGINA: Fijo abajo */}
-            <div className={`p-3 sm:p-4 border-t ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
-                <div className={`flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 sm:py-3 mb-2 rounded-lg sm:rounded-xl border ${
-                    darkMode ? 'bg-gray-900/50 border-gray-800' : 'bg-gray-100 border-gray-200'
-                }`}>
-                    <Clock className="w-3 h-3 sm:w-4 h-4 text-blue-500 shrink-0" />
-                    <div className="min-w-0">
-                    <p className="text-xs sm:text-sm font-mono font-bold leading-none truncate">{hora}</p>
-                    <p className="text-[8px] sm:text-[9px] opacity-70 uppercase mt-0.5 truncate">{fecha}</p>
-                    </div>
-                </div>
-                <button onClick={() => window.location.href = '/'} className="flex items-center gap-2 sm:gap-3 w-full p-2 sm:p-2.5 rounded-lg sm:rounded-xl text-gray-600 hover:text-[#EC6F7C] hover:bg-[#EC6F7C]/10 transition-all cursor-pointer">
-                    <LogOut className="w-3 h-3 sm:w-4 h-4 shrink-0" /> 
-                    <span className="text-xs sm:text-sm font-medium truncate">Cerrar Sesión</span>
-                </button>
-            </div>
-        </aside>
+        <Sidebar
+          darkMode={darkMode}
+          sidebarOpen={sidebarOpen}
+          setSidebarOpen={setSidebarOpen}
+        />
 
         {/* CONTENIDO PRINCIPAL*/}
         <main className="flex-1 flex flex-col min-w-0 lg:ml-56 sm:lg:ml-64 w-full">

@@ -43,29 +43,23 @@ export async function cambiarEstadoPersonal(id, estado) {
     return await response.json();
 };
 
-export const crearPersonal = async (personalData) => {
+export const crearPersonal = async (formData) => {
 
-    try {
+    const response = await fetch(`${API_URL}/api/personal`, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${localStorage.getItem('token')}`
+        },
+        body: formData
+    });
 
-        const response = await fetch(
-            `${API_URL}/api/personal`,
-            {
-                method: 'POST',
-                body: personalData
-            }
-        );
+    const data = await response.json();
 
-        return await response.json();
-        
-    } catch (error) {
-
-        console.error(error);
-
-        return {
-            success: false,
-            message: 'Error creando personal'
-        };
+    if (!response.ok) {
+        throw new Error(data.message || 'Error al registrar personal');
     }
+
+    return data;
 };
 
 export const obtenerPersonalPorId = async (id) => {
@@ -86,4 +80,22 @@ export const obtenerPersonalPorId = async (id) => {
             success: false
         };
     }
+};
+
+export const actualizarPersonal = async (id_personal, formData) => {
+    const response = await fetch(`/api/personal/${id_personal}`, {
+        method: 'PUT',
+        headers: {
+            Authorization: `Bearer ${localStorage.getItem('token')}`
+        },
+        body: formData
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || 'Error al actualizar personal');
+    }
+
+    return data;
 };

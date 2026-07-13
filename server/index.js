@@ -219,7 +219,29 @@ app.get('/api/colonias/:cp/:municipioId', async (req, res) =>{
     }
 });
 
-
+//Obtener colonias por municipio
+app.get('/api/colonias/:municipioId', async (req, res) =>{
+    const { municipioId } = req.params;
+    try{
+        const result = await sepomexpool.query(
+            `
+            SELECT 
+                c.id,
+                c.nombre as colonia,
+                at.nombre as tipo
+            FROM colonia c
+            JOIN municipio m ON c.municipio_id = m.id
+            LEFT JOIN asentamiento_tipo at ON c.asentamiento_tipo_id  = at.id
+            WHERE c.municipio_id = $1
+            ORDER BY c.nombre ASC`,
+            [municipioId]
+        );
+        res.json(result.rows);
+    } catch (error) {
+        console.error('Error al obtener colonias: ', error);
+        res.status(500).json({ error: 'Error al obtener colonias'})
+    } 
+});
 
 //LOGIN
 app.post('/api/login', async (req, res) =>{
@@ -229,8 +251,12 @@ app.post('/api/login', async (req, res) =>{
 
         const result = await pool.query(
             `
-            SELECT * 
-            FROM usuarios 
+            SELECT 
+                u.*, 
+                r. nombre AS nombre_rol
+            FROM usuarios u
+            LEFT JOIN rol_sistema r
+                ON u.id_rolsistema = r.id_rolsistema
             WHERE usuario = $1
             `,
             [usuario]
@@ -248,7 +274,7 @@ app.post('/api/login', async (req, res) =>{
 
         const passwordCorrecto = await bcrypt.compare(
             password,
-            user.password
+            user.password_hash
         );
 
         if (!passwordCorrecto) {
@@ -262,7 +288,7 @@ app.post('/api/login', async (req, res) =>{
         await pool.query(`
             UPDATE usuarios
             SET ultimo_acceso = NOW()
-            WHERE id = $1`,
+            WHERE id_usuario = $1`,
             [user.id]
         );
 
@@ -303,6 +329,8 @@ app.get('/api/dashboard-data', verifyToken, (req, res) =>{
     });
 });
 
+/*
+//otener cantidad de unidades
 app.get('/api/dashboard/unidades-servicio', async (req, res) => {
     
     try {
@@ -326,7 +354,60 @@ app.get('/api/dashboard/unidades-servicio', async (req, res) => {
         });
     }
 });
+*/
 
+//obtener lista rol_sistema
+app.get('/api/rol_sistema', async (req, res) => {
+
+    try {
+        const result = await pool.query(`
+            SELECT
+                id_rolsistema,
+                nombre
+            FROM rol_sistema
+            ORDER BY nombre ASC
+        `);
+        
+        res.json({
+            success: true,
+            roles_sistema: result.rows
+        }); 
+    } catch (error) {
+        console.error('ERROR CONSULTA ROLES_SISTEMA', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+});
+
+//obtener lista roles_op
+app.get('/api/roles_op', async (req, res) => {
+
+    try {
+        const result =await pool.query(`
+            SELECT 
+                id_rol,
+                nombre
+            FROM roles_op
+            WHERE activo = true
+            ORDER BY nombre ASC
+        `);
+        
+        res.json({
+            success: true,
+            roles_op: result.rows
+        });
+
+    } catch (error) {
+
+        console.error('ERROR CONSULTA ROLES_OPERATIVOS', error);
+
+        res.statu
+
+    } ;
+});
 
 //Obtener usuario
 app.get('/api/usuarios', async (req, res) => {
@@ -335,20 +416,23 @@ app.get('/api/usuarios', async (req, res) => {
 
         const result = await pool.query(`
             SELECT
-                u.id,
+                u.id_usuario,
                 u.nombre,
                 u.usuario,
-                u.rol,
-                cp.clave_operativa,
+                u.id_rolsistema,
+                p.clave_operativa,
                 u.ultimo_acceso,
+                r.nombre AS rol_nombre,
                 CASE 
                     WHEN u.activo = true THEN 'Activo'
                     ELSE 'Inactivo'
                 END AS estatus_usuario
             FROM usuarios u
-            LEFT JOIN catalogo_personal cp
-                ON cp.nombre_usuario = u.usuario
-            ORDER BY id ASC    
+            LEFT JOIN rol_sistema r
+                ON r.id_rolsistema = u.id_rolsistema
+            LEFT JOIN personal p
+                ON p.id_personal = u.id_personal
+            ORDER BY id_usuario ASC    
         `);
 
         res.json({
@@ -357,14 +441,15 @@ app.get('/api/usuarios', async (req, res) => {
         });
     } catch (error) {
 
-        console.error(error);
+       console.error('ERROR CONSULTA DE USUARIOS:', error);
 
         res.status(500).json({
             success: false,
-            message: 'Error obteniendo usuarios'
+            message: error.message
         });
     }
 });
+
 
 //Cambiar estado usuario
 app.put('/api/usuarios/:id/estado', async (req, res) => {
@@ -377,7 +462,7 @@ app.put('/api/usuarios/:id/estado', async (req, res) => {
         const result = await pool.query(`
             UPDATE usuarios
             SET activo = $1
-            WHERE id = $2
+            WHERE id_usuario = $2
             RETURNING *    
         `, [activo, id]);
 
@@ -410,8 +495,6 @@ app.post('/api/usuarios',
             usuario,
             password,
             rol_sistema,
-            creado_por_nombre,
-            creado_por_id,
             telefono,
             correo_personal,
             contacto_emergencia,
@@ -420,6 +503,9 @@ app.post('/api/usuarios',
             direccion,
         } = req.body;
 
+        const rolesArray = roles_asociados
+            ? JSON.parse(roles_asociados).map(Number)
+            : [];
 
         const foto = req.file
             ? path.posix.join('uploads', 'personal', clave_operativa, req.file.filename)
@@ -427,7 +513,7 @@ app.post('/api/usuarios',
 
         const usuarioExistente = await client.query(
             `
-            SELECT id
+            SELECT id_usuario
             FROM usuarios
             WHERE usuario = $1
             `,
@@ -445,56 +531,65 @@ app.post('/api/usuarios',
 
         const passwordHash = await bcrypt.hash(password, 10);
 
-        await client.query(
+        const personalResult = await client.query(
             `
-            INSERT INTO usuarios (
+            INSERT INTO personal (
                 nombre,
-                usuario,
-                password,
-                rol,
-                activo,
-                creado_por
+                clave_operativa,
+                correo,
+                telefono,
+                contacto_emergencia,
+                direccion,
+                foto,
+                activo
             )
-            VALUES ($1, $2, $3, $4, true, $5)`,
+            VALUES ($1, $2, $3, $4, $5, $6, $7, true)
+            RETURNING id_personal
+            `,
             [
                 nombre,
-                usuario,
-                passwordHash,
-                rol_sistema,
-                creado_por_id
+                clave_operativa,
+                correo_personal,
+                telefono,
+                contacto_emergencia,
+                direccion,
+                foto
             ]
         );
 
+        const id_personal = personalResult.rows[0].id_personal;
+
+        for (const id_rol of rolesArray) {
+            await client.query(
+                `
+                INSERT INTO personal_roles ( 
+                    id_personal,
+                    id_rol
+                )
+                VALUES ($1, $2)
+                `,
+                [id_personal, id_rol]
+            );
+        }
+
         await client.query(
             `
-            INSERT INTO catalogo_personal (
-                nombre_completo,
-                nombre_usuario,
-                roles_asociados,
-                clave_operativa,
-                correo_personal,
-                contacto_emergencia,
-                direccion,
-                telefono,
-                foto_perfil,
-                activo,
-                created_by_id,
-                created_by_nombre
-            )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-                    true, $10, $11)`,
-            [
+            INSERT INTO usuarios (
+                id_personal,
                 nombre,
                 usuario,
-                roles_asociados,
-                clave_operativa,
-                correo_personal,
-                contacto_emergencia,
-                direccion,
-                telefono,
-                foto,
-                creado_por_id,
-                creado_por_nombre
+                password_hash,
+                id_rolsistema,
+                activo
+            )
+            VALUES ($1, $2, $3, $4, $5, true)
+            `,
+            [
+                id_personal,
+                nombre,
+                usuario,
+                passwordHash,
+                rol_sistema
             ]
         );
 
@@ -521,7 +616,6 @@ app.post('/api/usuarios',
     }
 });
 
-
 //Editar Usuario
 app.put('/api/usuarios/:id', async (req, res) =>{
 
@@ -534,21 +628,21 @@ app.put('/api/usuarios/:id', async (req, res) =>{
         const {
             nombre,
             usuario,
-            rol,
+            rol_sistema,
             clave_operativa
         } = req.body;
 
         await client.query('BEGIN');
 
-        const usuarioActual = await client.query(
+        const usuarioResult = await client.query(
             `
-            SELECT usuario
+            SELECT id_personal
             FROM usuarios
-            WHERE id = $1`,
+            WHERE id_usuario = $1`,
             [id]
         );
 
-        if (usuarioActual.rows.length === 0) {
+        if (usuarioResult.rows.length === 0) {
 
             await client.query('ROLLBACK');
 
@@ -560,7 +654,7 @@ app.put('/api/usuarios/:id', async (req, res) =>{
 
         
 
-        const usuarioAnteriro = usuarioActual.rows[0].usuario;
+        const id_personal = usuarioResult.rows[0].id_personal;
 
 
         const result = await pool.query(
@@ -569,29 +663,28 @@ app.put('/api/usuarios/:id', async (req, res) =>{
             SET
                 nombre = $1,
                 usuario = $2,
-                rol = $3
-            WHERE id = $4
-            RETURNING *
+                id_rolsistema = $3
+            WHERE id_usuario = $4
             `,
             [ 
                 nombre,
                 usuario,
-                rol,
+                rol_sistema,
                 id
             ]
         );
 
         await client.query(
             `
-            UPDATE catalogo_personal
+            UPDATE personal
             SET 
-                nombre_usuario = $1,
+                nombre = $1,
                 clave_operativa = $2
-            WHERE nombre_usuario = $3`,
+            WHERE id_personal = $3`,
             [
-                usuario,
+                nombre,
                 clave_operativa,
-                usuarioAnteriro
+                id_personal
             ]
         );
 
@@ -599,17 +692,17 @@ app.put('/api/usuarios/:id', async (req, res) =>{
 
         res.json({
             success: true,
-            usuario: result.rows[0]
+            message: 'Usuario actualizado correctamente'
         });
     } catch (error) {
 
         await client.query('ROLLBACK');
 
-        console.error(error);
+        console.error('ERROR AL ACTUALIZAR USUARIO: ', error);
 
         res.status(500).json({
             success: false,
-            message: 'Error actualizando usuario'
+            message: error.message
         });
 
     } finally {
@@ -618,13 +711,23 @@ app.put('/api/usuarios/:id', async (req, res) =>{
     }
 });
 
+
+
 //Cambiar Contraseña
 app.put('/api/usuarios/:id/password', async (req, res) => {
 
     try {
 
-        const { id } = req.params;
+        const idUsuario = Number(req.params.id);
         const { password } = req.body;
+
+        if (!Number.isInteger(idUsuario)) {
+            return res.status(400).json({
+                success: false,
+                message: 'ID de usuario invalido'
+            });
+        }
+
 
         if (!password || password.length < 6) {
             return res.status(400).json({
@@ -638,10 +741,10 @@ app.put('/api/usuarios/:id/password', async (req, res) => {
         await pool.query(
             `
             UPDATE usuarios
-            SET password = $1
-            WHERE id = $2
+            SET password_hash = $1
+            WHERE id_usuario = $2
             `,
-            [passwordHash, id]
+            [passwordHash, idUsuario]
         );
 
         res.json({
@@ -666,31 +769,22 @@ app.get('/api/unidades', async(req, res) => {
         
         const result = await pool.query(`
             SELECT
-                id_unidad,
-                clave_unidad,
-                placa,
-                tipo_unidad,
-                marca,
-                modelo,
-                numero_serie,
-                verificacion,
-                tarjeta_circulacion,
-                observaciones,
-                aseguradora,
-                poliza,
-                vigencia_poliza,
-                numero_aseguradora,
-                activo,
-                foto_frente,
-                foto_trasera,
-                foto_derecha,
-                foto_izquierda,
+                u.id_unidad,
+                u.clave_unidad,
+                u.placas,
+                u.tipo_unidad,
+                u.marca,
+                u.modelo,
+                d.foto_frente,           
+                u.activo,               
                 CASE 
-                    WHEN activo = true THEN 'Activo'
+                    WHEN u.activo = true THEN 'Activo'
                     ELSE 'Inactivo'
                 END AS estatus
-                FROM catalogo_unidades
-                ORDER BY id_unidad ASC
+                FROM unidades u
+                LEFT JOIN documentos_unidad d
+                    ON u.id_unidad = d.id_unidad
+                ORDER BY u.id_unidad ASC
             `);
 
             res.json({
@@ -718,7 +812,7 @@ app.put('/api/unidades/:id/estado', async (req, res) => {
         const { estado: activo} = req.body;
 
         const result = await pool.query(`
-            UPDATE catalogo_unidades
+            UPDATE unidades
             SET activo = $1
             WHERE id_unidad = $2
             RETURNING *    
@@ -751,7 +845,11 @@ app.post(
     ]),
     async (req, res) => {
 
+        const client = await pool.connect();
+
         try {
+
+            await client.query('BEGIN');
 
             const {
                 clave_unidad,
@@ -762,13 +860,8 @@ app.post(
                 numero_serie,
                 verificacion,
                 tarjeta_circulacion,
-                observaciones,
-                aseguradora,
                 poliza,
-                vigencia_poliza,
-                telefono_aseguradora,
-                created_by_id,
-                created_by_nombre
+                vigencia_poliza
             } = req.body;
 
             const frente = req.files?.frente?.[0]
@@ -787,34 +880,19 @@ app.post(
                 ? path.posix.join('uploads', 'unidades', clave_unidad, req.files.lateralIzquierdo[0].filename) 
                 : null;
 
-            await pool.query(
+            const unidadResult = await client.query(
                 `
-                INSERT INTO catalogo_unidades (
+                INSERT INTO unidades (
                     clave_unidad,
-                    placa,
+                    placas,
                     tipo_unidad,
                     marca,
                     modelo,
                     numero_serie,
-                    verificacion,
-                    tarjeta_circulacion,
-                    observaciones,
-                    aseguradora,
-                    poliza,
-                    vigencia_poliza,
-                    numero_aseguradora,
-                    foto_frente,
-                    foto_trasera,
-                    foto_derecha,
-                    foto_izquierda,
-                    activo,
-                    created_by_id,
-                    created_by_nombre
+                    activo
                 )
-                VALUES (
-                    $1,$2,$3,$4,$5,$6,$7,$8,$9,
-                    $10,$11,$12,$13,$14,$15,$16,$17,true,$18,$19
-                )
+                VALUES ($1,$2,$3,$4,$5,$6,true)
+                RETURNING id_unidad
                 `,
                 [
                     clave_unidad,
@@ -822,23 +900,41 @@ app.post(
                     tipo_unidad,
                     marca,
                     modelo,
-                    numero_serie,
-                    verificacion,
-                    tarjeta_circulacion,
-                    observaciones,
-                    aseguradora,
+                    numero_serie
+                ]
+            );
+
+            const id_unidad = unidadResult.rows[0].id_unidad;
+
+            await client.query(
+                `
+                 INSERT INTO documentos_unidad(
+                    id_unidad,
                     poliza,
-                    vigencia_poliza,
-                    telefono_aseguradora,
+                    vigencia_seguro,
+                    foto_frente,
+                    foto_trasera,
+                    foto_derecha,
+                    foto_izquierda,
+                    tarjeta_circulacion,
+                    verificacion
+                )
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+                `,
+                [
+                    id_unidad,
+                    poliza,
+                    vigencia_poliza || null,
                     frente,
                     trasera,
                     lateralDerecho,
                     lateralIzquierdo,
-                    created_by_id,
-                    created_by_nombre
-
+                    tarjeta_circulacion,
+                    verificacion
                 ]
             );
+
+            await client.query('COMMIT');
 
             res.json({
                 success: true,
@@ -847,15 +943,61 @@ app.post(
 
         } catch (error) {
 
+            await client.query('ROLLBACK');
+
             console.error(error);
 
             res.status(500).json({
                 success: false,
                 message: 'Error creando unidad'
             });
+        } finally {
+            client.release();
         }
     }
 );
+
+//Pedir datos de unidad por id
+app.get('/api/unidades/:id', async(req, res) =>{
+
+    try{
+
+        const { id } = req.params;
+
+        const result = await pool.query(
+            `
+            SELECT 
+                u.*,
+                d.* 
+                FROM unidades u
+                LEFT JOIN documentos_unidad d
+                    ON u.id_unidad = d.id_unidad 
+                WHERE u.id_unidad = $1
+            `,
+            [id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: 'Unidad no encontrada'
+            });
+        }
+        res.json({
+            success: true,
+            unidad: result.rows[0]
+        });       
+
+    } catch (error) {
+
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: 'Error obteniendo unidades'
+        })
+    }
+});
 
 //Editar Unidad
 app.put('/api/unidades/:id', 
@@ -869,11 +1011,11 @@ app.put('/api/unidades/:id',
     
     async (req, res) =>{
 
+        const client = await pool.connect();
+
     try {
 
-        console.log(req.files);
-        console.log(req.body);
-        console.log("vigencia_poliza RAW:", req.body.vigencia_poliza);
+        await client.query('BEGIN');
 
         const { id } = req.params;
 
@@ -886,14 +1028,17 @@ app.put('/api/unidades/:id',
             numero_serie,
             verificacion,
             tarjeta_circulacion,
-            observaciones,
-            aseguradora,
             poliza,
-            vigencia_poliza,
-            numero_aseguradora,
-            update_by_id,
-            update_by_nombre
+            vigencia_poliza
         } = req.body;
+
+        const vigenciaSeguro =
+            vigencia_poliza && vigencia_poliza.trim() !== ''
+                ? vigencia_poliza
+                : null;
+        
+        const verificacionBool = 
+            verificacion === true || verificacion === 'true';
 
         const frente = req.files?.frente?.[0]
             ? path.posix.join('uploads', 'unidades', clave_unidad, req.files.frente[0].filename) 
@@ -911,34 +1056,18 @@ app.put('/api/unidades/:id',
             ? path.posix.join('uploads', 'unidades', clave_unidad, req.files.lateralIzquierdo[0].filename) 
             : null;
 
-        const result = await pool.query(
+        const result = await client.query(
             `
-            UPDATE catalogo_unidades
+            UPDATE unidades
             SET
                 clave_unidad = $1,
-                placa = $2,
+                placas = $2,
                 tipo_unidad = $3,
                 marca = $4,
                 modelo = $5,
-                numero_serie = $6,
-                verificacion = $7,
-                tarjeta_circulacion = $8,
-                observaciones = $9,
-                aseguradora = $10,
-                poliza = $11,
-                vigencia_poliza = $12,
-                numero_aseguradora = $13,
+                numero_serie = $6
 
-                foto_frente = COALESCE($14, foto_frente),
-                foto_trasera = COALESCE($15, foto_trasera),
-                foto_derecha = COALESCE($16, foto_derecha),
-                foto_izquierda = COALESCE($17, foto_izquierda),
-
-                updated_by_id = $18,
-                updated_by_nombre = $19
-
-            WHERE id_unidad = $20
-
+            WHERE id_unidad = $7
             RETURNING *
             `,
             [ 
@@ -948,22 +1077,41 @@ app.put('/api/unidades/:id',
                 marca,
                 modelo,
                 numero_serie,
-                verificacion,
-                tarjeta_circulacion,
-                observaciones,
-                aseguradora,
+                id
+            ]
+        );
+
+        await client.query(
+
+            `
+            UPDATE documentos_unidad
+            SET 
+                poliza = $1,
+                vigencia_seguro = $2,
+                verificacion = $3,
+                tarjeta_circulacion = $4,
+
+                foto_frente = COALESCE($5, foto_frente),
+                foto_trasera = COALESCE($6, foto_trasera),
+                foto_derecha = COALESCE($7, foto_derecha),
+                foto_izquierda = COALESCE($8, foto_izquierda)
+
+            WHERE id_unidad = $9    
+            `,
+            [
                 poliza,
-                vigencia_poliza,
-                numero_aseguradora,
+                vigenciaSeguro,
+                verificacionBool,
+                tarjeta_circulacion,
                 frente,
                 trasera,
                 lateralDerecho,
                 lateralIzquierdo,
-                update_by_id,
-                update_by_nombre,
                 id
             ]
         );
+
+        await client.query('COMMIT');
 
         res.json({
             success: true,
@@ -977,8 +1125,11 @@ app.put('/api/unidades/:id',
             success: false,
             message: 'Error actualizando unidad'
         });
+    } finally {
+        client.release();
     }
 });
+
 
 //Obtener personal (vista)
 app.get('/api/personal', async (req, res) =>{
@@ -987,19 +1138,44 @@ app.get('/api/personal', async (req, res) =>{
 
         const result = await pool.query(`
             SELECT 
-                id_personal,
-                nombre_completo,
-                roles_asociados,
-                clave_operativa,
-                nombre_usuario,
-                foto_perfil,
-                activo,
+                p.id_personal,
+                p.nombre,
+                p.clave_operativa,
+                u.usuario,
+                p.foto,
+                p.activo,
+
                 CASE 
-                    WHEN activo = true THEN 'Activo'
+                    WHEN p.activo = true THEN 'Activo'
                     ELSE 'Inactivo'
-                END AS estatus
-                FROM catalogo_personal
-                ORDER BY id_personal ASC
+                END AS estatus,
+
+                COALESCE(
+                    array_agg(DISTINCT r.nombre)
+                    FILTER (WHERE r.nombre IS NOT NULL),
+                    '{}'
+                ) AS roles
+
+            FROM personal p
+
+            LEFT JOIN usuarios u
+                ON p.id_personal = u.id_personal
+            
+            LEFT JOIN personal_roles pr
+                ON p.id_personal = pr.id_personal
+
+            LEFT JOIN roles_op r
+                ON pr.id_rol = r.id_rol
+                
+            GROUP BY 
+                p.id_personal,
+                p.nombre,
+                p.clave_operativa,
+                u.usuario,
+                p.foto,
+                p.activo
+
+            ORDER BY id_personal ASC
         `);
 
         res.json({
@@ -1018,6 +1194,7 @@ app.get('/api/personal', async (req, res) =>{
     }
 });
 
+
 //Cambiar estado personal
 app.put('/api/personal/:id/estado', async (req, res) => {
 
@@ -1027,7 +1204,7 @@ app.put('/api/personal/:id/estado', async (req, res) => {
         const { estado: activo} = req.body;
 
         const result = await pool.query(`
-            UPDATE catalogo_personal
+            UPDATE personal
             SET activo = $1
             WHERE id_personal = $2
             RETURNING *    
@@ -1048,94 +1225,96 @@ app.put('/api/personal/:id/estado', async (req, res) => {
     }
 });
 
+
 //Crear personal
-app.post(
-    '/api/personal',
-    uploadPersonal.single('foto'),
+app.post('/api/personal', uploadPersonal.single('foto'), 
     async (req, res) => {
 
-        try {
+    const client = await pool.connect();
 
-            const {
-                nombre_completo,
-                telefono,
-                correo_personal,
+    try {
+
+        const {
+            nombre_completo,
+            clave_operativa,
+            correo_personal,
+            telefono,
+            contacto_emergencia,
+            direccion,
+            roles_asociados
+        } = req.body;
+
+        const rolesArray = roles_asociados
+            ? JSON.parse(roles_asociados).map(Number)
+            : [];
+
+        const foto = req.file
+            ? path.posix.join('uploads', 'personal', clave_operativa, req.file.filename)
+            : null;
+
+        await client.query('BEGIN');            
+
+        const personalResult = await client.query(`
+            INSERT INTO personal (
+                nombre,
                 clave_operativa,
+                correo,
+                telefono,
                 contacto_emergencia,
-                licencia_manejo,
-                tipo_licencia,
-                licencia_vigencia,
-                cursos_certificados,
-                cursos_vigencia,
-                roles_asociados,
-                cedula_profecional,
-                base_asignada,
                 direccion,
-                created_by_id,
-                created_by_nombre
-            } = req.body;
-
-            const foto = req.file
-                ? path.posix.join('uploads', 'personal', clave_operativa, req.file.filename)
-                : null;
-
-            await pool.query(`
-                INSERT INTO catalogo_personal (
-                    nombre_completo,
-                    telefono,
-                    correo_personal,
-                    clave_operativa,
-                    contacto_emergencia,
-                    licencia_manejo,
-                    tipo_licencia,
-                    licencia_vigencia,
-                    cursos_certificados,
-                    cursos_vigencia,
-                    foto_perfil,
-                    roles_asociados,
-                    cedula_profesional,
-                    base_asignada,
-                    activo,
-                    direccion,
-                    created_by_id,
-                    created_by_nombre
-                )
-                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,
-                $10,$11,$12,$13,$14,true,$15,$16,$17)
-                
-                `,[
-                    nombre_completo,
-                    telefono,
-                    correo_personal,
-                    clave_operativa,
-                    contacto_emergencia,
-                    licencia_manejo,
-                    tipo_licencia,
-                    licencia_vigencia,
-                    cursos_certificados,
-                    cursos_vigencia,
-                    foto,
-                    roles_asociados,
-                    cedula_profecional,
-                    base_asignada,
-                    direccion,
-                    created_by_id,
-                    created_by_nombre
-                ]);
-                
-                res.json({
-                    success: true
-                });
-        } catch (error) {
+                foto,
+                activo                    
+            )
+            VALUES ($1,$2,$3,$4,$5,$6,$7,true)
+            RETURNING id_personal
             
-            console.error(error);
+            `,[
+                nombre_completo,
+                clave_operativa,
+                correo_personal,
+                telefono,
+                contacto_emergencia,
+                direccion,
+                foto
+            ]);
 
-            res.status(500).json({
-                success: false
+            const id_personal = personalResult.rows[0].id_personal;
+
+            for (const id_rol of rolesArray) {
+                await client.query(
+                    `
+                    INSERT INTO personal_roles (
+                        id_personal,
+                        id_rol
+                    ) 
+                    VALUES ($1, $2)    
+                    `,
+                    [id_personal, id_rol]
+                );
+            }
+
+            await client.query('COMMIT');
+
+            res.status(201).json({
+                success: true,
+                message: 'Personal registrado correctamente'
             });
-        }
+
+    } catch (error) {
+        await client.query('ROLLBACK');
+
+        console.error('ERROR AL CREAR PERSONAL:', error);
+
+        res.status(500).json({
+            success:false,
+            message: error.message
+        });
+
+    } finally {
+        client.release();
     }
-);
+});
+
 
 // Endpoint de diagnóstico
 app.get('/api/diagnostico-sepomex', async (req, res) => {
@@ -1167,6 +1346,7 @@ app.get('/api/diagnostico-sepomex', async (req, res) => {
     }
 });
 
+
 //obtener detalles de personal editar
 app.get('/api/personal/:id', async (req, res) =>{
 
@@ -1174,13 +1354,60 @@ app.get('/api/personal/:id', async (req, res) =>{
         const { id } = req.params;
 
         const result = await pool.query(`
-            SELECT *,
+            SELECT 
+                p.id_personal,
+                p.nombre,
+                p.clave_operativa,
+                p.correo,
+                p.telefono,
+                p.contacto_emergencia,
+                p.direccion,
+                p.foto,
+                p.activo,
+
                 CASE 
-                    WHEN activo = true THEN 'Activo'
+                    WHEN p.activo = true THEN 'Activo'
                     ELSE 'Inactivo'
-                END AS estatus
-            FROM catalogo_personal
-            WHERE id_personal = $1
+                END AS estatus,
+            
+            COALESCE(
+                array_agg(DISTINCT r.id_rol)
+                FILTER (WHERE r.id_rol IS NOT NULL),
+                '{}'
+            ) AS roles_asociados,
+            
+
+            COALESCE(
+                array_agg(DISTINCT r.nombre)
+                FILTER (WHERE r.nombre IS NOT NULL),
+                '{}'
+            ) AS roles
+
+            FROM personal p
+
+            LEFT JOIN usuarios u
+                ON p.id_personal = u.id_personal
+            
+            LEFT JOIN personal_roles pr
+                ON p.id_personal = pr.id_personal
+
+            LEFT JOIN roles_op r
+                ON pr.id_rol = r.id_rol
+            
+            WHERE p.id_personal = $1
+                
+            GROUP BY 
+                p.id_personal,
+                p.nombre,
+                p.clave_operativa,
+                p.correo,
+                p.telefono,
+                p.contacto_emergencia,
+                p.direccion,
+                p.foto,
+                p.activo
+
+            ORDER BY p.id_personal ASC            
         `, [id]);
 
         if (result.rows.length === 0) {
@@ -1204,7 +1431,970 @@ app.get('/api/personal/:id', async (req, res) =>{
     }
 });
 
+//Editar personal
+app.put('/api/personal/:id',uploadPersonal.single('foto'),
+    async (req, res) => {
+    
+        const client = await pool.connect();
 
+        try { 
+
+            const { id } = req.params;
+
+            const {
+                nombre_completo,
+                telefono,
+                correo_personal,
+                clave_operativa,
+                contacto_emergencia,
+                roles_asociados,
+                direccion
+            } = req.body;
+
+            const rolesArray = roles_asociados
+                ? JSON.parse(roles_asociados).map(Number)
+                : [];
+
+            const foto = req.file
+                ? path.posix.join('uploads', 'personal', clave_operativa, req.file.filename)
+                : null;
+
+            await client.query('BEGIN');
+
+            const personalActual = await pool.query(
+                `
+                SELECT id_personal, foto
+                FROM personal
+                WHERE id_personal = $1
+                `,
+                [id]
+            );
+
+            if (personalActual.rows.length === 0) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'Personal no encontrado'
+                });
+            }
+
+            const fotofinal =  foto || personalActual.rows[0].foto;
+            
+            await pool.query(
+                `
+                UPDATE personal
+                SET
+                    nombre = $1,
+                    clave_operativa = $2,
+                    correo = $3,
+                    telefono = $4,
+                    contacto_emergencia = $5,
+                    direccion = $6,
+                    foto = $7
+                WHERE id_personal = $8
+                `,
+                [
+                    nombre_completo,
+                    clave_operativa,
+                    correo_personal,
+                    telefono,             
+                    contacto_emergencia,
+                    direccion,
+                    fotofinal,                    
+                    id
+                ]
+            );
+
+            await client.query(
+                `
+                DELETE FROM personal_roles
+                WHERE id_personal = $1
+                `,
+                [id]
+            );
+
+            for (const id_rol of rolesArray) {
+
+                await client.query(
+                    `
+                    INSERT INTO personal_roles ( 
+                        id_personal,
+                        id_rol
+                    )
+                    VALUES ($1, $2)
+                    `,
+                    [id, id_rol]
+                );
+            }
+
+            await client.query('COMMIT');
+
+            res.json({
+                success: true,
+                message: 'Personal actualizado correctamente'
+            });
+
+        } catch (error) {
+            await client.query('ROLLBACK');
+
+            console.error(error);
+
+            res.status(500).json({
+                success: false,
+                message: 'Error actualizando personal'
+            });
+        } finally {
+            client.release();
+        }
+    }
+);
+
+//get Aseguradoras
+app.get('/api/aseguradora', async (req, res) => {
+
+    try{
+
+        const result = await pool.query(
+            `
+            SELECT 
+                a.*,
+            CASE
+                WHEN a.activo = true THEN 'Activo'
+                ELSE 'Inactivo'
+            END AS estatus_aseguradora
+            FROM aseguradoras a
+            ORDER BY id_aseguradora ASC
+            `
+        );
+
+        res.json({
+            success: true,
+            aseguradora: result.rows
+        });
+    } catch (error) {
+
+        console.error('ERROR CONSULTA ASEGURADORAS:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+});
+
+//Cambiar estado aseguradora
+app.put('/api/aseguradora/:id/estado', async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+        const { estado: activo } = req.body;
+
+        const result = await pool.query(
+            `
+            UPDATE aseguradoras
+            SET activo = $1
+            WHERE id_aseguradora = $2
+            RETURNING *
+            `, [activo, id]);
+        
+        res.json({
+            success: true,
+            aseguradora: result.rows[0]
+        });
+    } catch (error) {
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: 'Error actualizando estado aseguradora'
+        });
+    }
+});
+
+//Crear Aseguradora
+app.post('/api/aseguradora', async (req, res) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        const {
+            nombre,
+            telefono,
+            correo,
+            contacto,
+        } = req.body;
+
+        await client.query(
+            `
+            INSERT INTO aseguradoras (
+                nombre,
+                telefono,
+                correo,
+                contacto,
+                activo
+            )
+            VALUES ($1, $2, $3, $4, true)
+            `,
+            [
+                nombre,
+                telefono,
+                correo,
+                contacto
+            ]
+        );
+
+        res.status(201).json({
+            success: true,
+            message: 'Aseguradora registrada correctamente'
+        });
+    } catch (error) {
+        
+        console.error('ERROR AL REGISTRAR ASEGURADORA:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    } finally {
+        client.release();
+    }
+});
+
+//Editar Aseguradora
+app.put('/api/aseguradora/:id', async (req, res) =>{
+
+    const client = await pool.connect();
+
+    try {
+
+        const { id } = req.params;
+
+        const {
+            nombre,
+            telefono,
+            correo,
+            contacto,
+        } = req.body;
+
+        await client.query('BEGIN');
+
+        const aseguradoraResult = await client.query(
+            `
+            SELECT id_aseguradora
+            FROM aseguradoras
+            WHERE id_aseguradora = $1
+            `, 
+            [id]
+        );
+
+        if (aseguradoraResult.rows.length === 0) {
+
+            await client.query('ROLLBACK');
+
+            return res.status(404).json({
+                success: false,
+                message: 'Aseguradora no encontrada'
+            });
+        }
+
+        await client.query(
+            `
+            UPDATE aseguradoras
+            SET 
+                nombre = $1,
+                telefono = $2,
+                correo = $3,
+                contacto = $4
+            WHERE id_aseguradora = $5`,
+            [
+                nombre,
+                telefono,
+                correo,
+                contacto,
+                id
+            ]
+        );
+
+        await client.query('COMMIT');
+
+        res.json({
+            success: true,
+            message: 'Aseguradora actualizada correctamente'
+        });
+    } catch (error) {
+
+        await client.query('ROLLBACK');
+
+        console.error('ERROR AL ACTUALIZAR ASEGURADORA:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    } finally {
+
+        client.release();
+    }
+});
+
+//Obtener hospitales
+app.get('/api/hospitales', async (req, res) => {
+
+    try {
+
+        const result = await pool.query(
+            `
+            SELECT
+                h.*,
+            CASE 
+                WHEN h.activo = true THEN 'Activo'
+                ELSE 'Inactivo'
+            END AS estatus_hospital
+            FROM hospitales h
+            ORDER BY id_hospital ASC
+            `
+        );
+
+        res.json({
+            success: true,
+            hospital: result.rows
+        });
+    } catch (error) {
+
+        console.error('ERROR AL CONSULTAR HOSPITALES:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+});
+
+//Cambiar estado hopital
+app.put('/api/hospital/:id/estado', async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+        const { estado: activo } = req.body;
+
+        const result = await pool.query(
+            `
+            UPDATE hospitales
+            SET activo = $1
+            WHERE id_hospital = $2
+            RETURNING *
+            `, [activo, id]);
+        
+        res.json({
+            success: true,
+            hospital: result.rows[0]
+        });
+    
+    } catch (error) {
+
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: 'Error actualizando estado hospital'
+        });
+    }
+});
+
+//Crear hospitales
+app.post('/api/hospital', async (req, res) =>{
+    
+    const client = await pool.connect();
+
+    try {
+
+        const {
+            clave,
+            nombre,
+            sector,
+            direccion,
+            estado,
+            municipio,
+            telefono,
+        } = req.body;
+
+        await client.query(
+            `
+            INSERT INTO hospitales (
+                clave,
+                nombre,
+                sector,
+                direccion,
+                municipio,
+                estado,
+                telefono,
+                activo
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, true)
+            `,
+            [
+                clave,
+                nombre,
+                sector,
+                direccion,
+                municipio,
+                estado,
+                telefono
+            ]
+        );
+
+        res.status(201).json({
+            success: true,
+            message: 'Hospital registrado correctamente'
+        });       
+    } catch (error) {
+
+        console.error('ERRO AL REGISTRAR HOSPITAL:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    } finally {
+        client.release();
+    }
+});
+
+//Editar hospitales
+app.put('/api/hospital/:id', async (req, res) =>{
+
+    const client = await pool.connect();
+
+    try {
+
+        const { id } = req.params;
+
+        const {
+            clave,
+            nombre,
+            sector,
+            direccion,
+            estado,
+            municipio,
+            telefono,
+        } =  req.body;
+
+        await client.query('BEGIN');
+
+        const hospitalResult = await client.query(
+            `
+            SELECT id_hospital
+            FROM hospitales
+            WHERE id_hospital = $1
+            `,
+            [id]
+        );
+
+        if (hospitalResult.rows.length === 0) {
+            await client.query('ROLLBACK');
+
+            return res.status(404).json({
+                success: false,
+                message: 'Hospital no encontrado'
+            });
+        }
+
+        await client.query(
+            `
+            UPDATE hospitales
+            SET 
+                clave = $1,
+                nombre = $2,
+                sector = $3,
+                direccion = $4,
+                municipio = $5,
+                estado = $6,
+                telefono = $7
+            WHERE id_hospital = $8`,
+            [
+                clave,
+                nombre,
+                sector,
+                direccion,
+                municipio,
+                estado,
+                telefono,
+                id
+            ]
+        );
+
+        await client.query('COMMIT');
+
+        res.json({
+            success: true,
+            message: 'Hospital actualizado correctamente'
+        });
+    } catch (error) {
+
+        await client.query('ROLLBACK');
+
+        console.error('ERROR AL ACTUALIZAR HOSPITAL', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    } finally {
+        client.release();
+    }
+});
+
+//Obtener ubicaciones
+app.get('/api/ubicaciones', async (req, res) => {
+
+    try {
+
+        const result =await pool.query(
+            `
+            SELECT
+                u.*,
+            CASE
+                WHEN u.activo = true THEN 'Activo'
+                ELSE 'Inactivo'
+            END AS estatus_ubicacion
+            FROM ubicaciones u
+            ORDER BY id_ubicacion ASC
+            `
+        );
+
+        res.json({
+            success: true,
+            ubicacion: result.rows
+        });
+    } catch (error) {
+
+        console.error('ERROR AL CONSULTAR UBICACIONES:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+});
+
+//Cambiar estado ubicacion
+app.put('/api/ubicacion/:id/estado', async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+        const { estado: activo } = req.body;
+
+        const result = await pool.query(
+            `
+            UPDATE ubicaciones
+            SET activo = $1
+            WHERE id_ubicacion = $2
+            RETURNING *
+            `, [activo, id]
+        );
+
+        res.json({
+            success: true,
+            ubicacion: result.rows[0]
+        });
+
+    } catch (error) {
+
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: 'Error actualizando estado ubicacion'
+        });
+    }
+});
+
+//Crear ubicaciones
+app.post('/api/ubicacion', async (req, res) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        const {
+            nombre,
+            clave,
+            tipo,
+            direccion,
+            municipio,
+            estado,
+        } = req.body;
+
+        await client.query(
+            `
+            INSERT INTO ubicaciones (
+                nombre,
+                clave,
+                tipo,
+                direccion,
+                municipio,
+                estado,
+                activo
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, true)
+            `,
+            [
+                nombre,
+                clave,
+                tipo,
+                direccion,
+                municipio,
+                estado
+            ]
+        );
+
+        res.status(201).json({
+            success: true,
+            message: 'Ubicacion registrada correctamente'
+        });
+    } catch (error) {
+        
+        console.error('ERROR AL REGISTRAR UBICACION:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    } finally {
+        client.release();
+    }
+});
+
+//Editar ubicacion
+app.put('/api/ubicacion/:id', async (req, res) =>{
+
+    const client = await pool.connect();
+
+    try {
+
+        const { id } = req.params;
+
+        const {
+            nombre,
+            clave,
+            tipo,
+            direccion,
+            municipio,
+            estado,
+        } = req.body;
+
+        await client.query('BEGIN');
+
+        const ubicacionResult = await client.query(
+            `
+            SELECT id_ubicacion
+            FROM ubicaciones
+            WHERE id_ubicacion = $1
+            `,
+            [id]
+        );
+
+        if (ubicacionResult.rows.length === 0) {
+            await client.query('ROLLBACK');
+
+            return res.status(404).json({
+                success: false,
+                message: 'Ubicacion no encontrada'
+            });
+        }
+
+        await client.query(
+            `
+            UPDATE ubicaciones
+            SET 
+                nombre = $1,
+                clave = $2,
+                tipo = $3,
+                direccion = $4,
+                municipio = $5,
+                estado = $6
+            WHERE id_ubicacion = $7`,
+            [
+                nombre,
+                clave,
+                tipo,
+                direccion,
+                municipio,
+                estado,
+                id
+            ]
+        );
+
+        await client.query('COMMIT');
+
+        res.json({
+            success: true,
+            message: 'ubicacion actualizada correctamente'
+        });
+    } catch (error) {
+
+        await client.query('ROLLBACK');
+
+        console.error('ERROR AL  ACTUALIZAR UBICACION:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    } finally {
+        client.release();
+    }
+});
+
+//Obtener tipos
+app.get('/api/tipos', async (req, res) => {
+
+    try {
+
+        const result = await pool.query(
+            `
+            SELECT
+                t.*,
+            CASE
+                WHEN t.activo = true THEN 'Activo'
+                ELSE 'Inactivo'
+            END AS estatus_tipos
+            FROM tipos_activos t
+            ORDER BY id_tipo_activo ASC
+            `
+        );
+
+        res.json({
+            success: true,
+            tipo: result.rows
+        }); 
+    } catch (error) {
+
+        console.error('ERROR AL CONSULTAR TIPOS DE ACTIVOS:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+});
+
+//Cambair estado tipos
+app.put('/api/tipos/:id/estado', async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+        const { estado: activo } = req.body;
+
+        const result = await pool.query(
+            `
+            UPDATE tipos_activos
+            SET activo = $1
+            WHERE id_tipo_activo = $2
+            RETURNING *
+            `, [activo, id]
+        );
+
+        res.json({
+            success: true,
+            ubicacion: result.rows[0]
+        });
+
+    } catch (error) {
+
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: 'Error actualizando estado tipos activos'
+        });
+    }
+});
+
+//Crear tipos
+app.post('/api/tipos', async (req, res) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        const {
+            nombre,
+            prefijo,
+        } = req.body;
+
+        await client.query(
+            `
+            INSERT INTO tipos_activos ( 
+                nombre,
+                prefijo,
+                ultimo_numero,
+                activo
+            )
+            VALUES ($1, $2, 0, true)
+            `,
+            [
+                nombre,
+                prefijo
+            ]
+        );
+
+        res.status(201).json({
+            success: true,
+            message: 'Tipo de activo registrado correctamente'
+        });
+    } catch (error) {
+
+        console.error('ERROR AL REGISTRAR TIPO DE ACTIVO:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    } finally {
+        client.release();
+    }
+});
+
+//Editar tipos
+app.put('/api/tipos/:id', async (req, res) => {
+
+    const client = await pool.connect();
+
+    try {
+
+        const { id } = req.params;
+
+        const {
+            nombre,
+            prefijo
+        } = req.body;
+
+        await client.query('BEGIN');
+
+        const tiposResult = await client.query(
+            `
+            SELECT id_tipo_activo
+            FROM tipos_activos
+            WHERE id_tipo_activo = $1
+            `,
+            [id]
+        );
+
+        if (tiposResult.rows.length === 0) {
+            await client.query('ROLLBACK');
+
+            return res.status(404).json({
+                success: false,
+                message: 'Tipo de activo no encntrado'
+            });
+        }
+
+        await client.query(
+            `
+            UPDATE tipos_activos
+            SET
+                nombre = $1,
+                prefijo = $2
+            WHERE id_tipo_activo = $3
+            `,
+            [
+                nombre,
+                prefijo,
+                id
+            ]
+        );
+
+        await client.query('COMMIT');
+
+        res.json({
+            success: true,
+            message: 'Tipo de activo actualizado correctamente'
+        });
+    } catch (error) {
+
+        await client.query('ROLLBACK');
+
+        console.error('ERROR AL ACTUALIZAR TIPO ACTIVO:', error);
+
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    } finally {
+        client.release();
+    }
+});
+
+
+// Obtener Activos
+app.get('/api/activos', async (req, res) => {
+
+    try {
+
+        const result = await pool.query(
+            `
+            SELECT
+                a.*,
+            CASE 
+                WHEN a.activo = true THEN 'Activo'
+                ELSE 'Inactivo'
+            END AS estatus_activo
+            FROM activos a
+            ORDER BY id_activo ASC
+            `
+        );
+
+        res.json({
+            success: true,
+            material: result.rows
+        });
+    } catch (error){
+
+        console.error('ERROR AL CONSULTAR ACTIVOS:', error);
+
+        res.status(500).json({
+            succes: false,
+            message: error.message
+        });
+    }
+});
+
+//Cambiar estado (activo) activos
+app.put('/api/activos/:id/estado', async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+        const { estado: activo } = req.body;
+
+        const result = await pool.query(
+            `
+            UPDATE activos
+            SET activo = $1
+            WHERE id_activo = $2
+            RETURNING *
+            `, [activo, id]
+        );
+
+        res.json({
+            success: true,
+            material: result.rows[0]
+        });
+    } catch (error) {
+
+        console.error(error);
+
+        res.status(500).json({
+            success: false,
+            message: 'Error actualizando estado activo'
+        });
+    }
+});
 
 
 

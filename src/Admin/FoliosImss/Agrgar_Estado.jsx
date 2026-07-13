@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import * as htmlToImage from 'html-to-image';
 import LogoEmpresa from '../../Logos/AMBULANCIA_CIRCULAR .png';
 import Imss from '../../Logos/IMSS-Logo.png';
-import { X, Ambulance, User, Clipboard, MapPin, MapPinCheckInside, Users, NotepadText, Bold, Check, Copy, File} from 'lucide-react';
+import { X, Ambulance, User, Clipboard, MapPin, MapPinCheckInside, Users, NotepadText, Bold, Check, Copy, File, Square} from 'lucide-react';
 
 
 const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido, 
@@ -60,22 +60,22 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-start md:items-center justify-center p-2 md:p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
             
-            <div className={`relative w-full max-w-5xl max-h-[95vh] flex flex-col rounded-3xl overflow-hidden shadow-2xl ${
-                darkMode ? 'bg-[#0f172a] border border-gray-800' : 'bg-white'
-            }`}>
-                           
+            <div className={`relative w-full max-w-full md:w-[1125px] h-auto md:h-[72vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden border transition-all ${
+                darkMode ? 'bg-slate-900 border border-gray-800' : 'bg-white'
+            }`}>                           
+                
                 {/* BOTÓN CERRAR */}
                 <button 
                     onClick={onClose}
-                    className="absolute top-4 right-4 z-10 p-2 text-gray-400 hover:text-white hover:bg-gray-800/50 rounded-xl transition-all"
+                    className="absolute top-4 right-4 z-10 p-2 text-gray-400 hover:text-white hover:bg-gray-800/50 rounded-xl transition-all cursor-pointer"
                 >
                     <X className="w-5 h-5" />
                 </button>
-                
+
                 {/*BARRA SUPERIOR*/}
-                <div className={`p-4 md:p-8 border-b transition-all duration-500 ${
+                <div className={`flex items-center justify-between px-4 py-3 border-b shrink-0 ${
                     darkMode 
                         ? 'bg-white border-gray-200'           
                         : 'bg-[#0f172a] border-gray-800/50'   
@@ -101,7 +101,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                             
                             <div>
                                 <p className={`text-[9px] md:text-[10px] tracking-[0.2em] font-bold uppercase ${
-                                    darkMode ? 'text-slate-400' : 'text-gray-500'
+                                    darkMode ? 'text-slate-400' : 'text-white'
                                 }`}>
                                     Solicitud de Traslado IMSS
                                 </p>
@@ -115,7 +115,8 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                 <div className="flex flex-wrap gap-x-3 md:gap-x-6 items-center text-[9px] font-mono mt-1">
                                     {/* Folio */}
                                     <div className="flex flex-col">
-                                        <span className="text-gray-500 font-bold uppercase text-[7px]">Folio</span>
+                                        <span className={`font-bold uppercase text-[7px] ${ darkMode ?
+                                            'text-gray-500' : 'text-white'}`}>Folio</span>
                                         <span className={`font-bold ${darkMode ? 'text-blue-600' : 'text-blue-400'}`}>
                                             {folioSugerido || 'SOL-0000'}
                                         </span>
@@ -125,7 +126,8 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                     <div className={`self-stretch w-[1px] my-1 hidden md:block ${darkMode ? 'bg-gray-700' : 'bg-gray-300'}`} />
 
                                     <div className="flex flex-col">
-                                        <span className="text-gray-500 font-bold uppercase text-[7px]">Prioridad</span>
+                                        <span className={`font-bold uppercase text-[8px] ${ darkMode ?
+                                            'text-gray-500' : 'text-white'}`}>Prioridad</span>
                                         <span className={`font-bold uppercase ${
                                             darkMode ? 'text-slate-900' : 'text-white'
                                         }`}>
@@ -137,9 +139,10 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
 
                                     {/* Operador */}
                                     <div className="flex flex-col">
-                                        <span className="text-gray-500 font-bold uppercase text-[8px]">Operador</span>
+                                        <span className={`font-bold uppercase text-[8px] ${ darkMode ?
+                                            'text-gray-500 ' : 'text-white'}`}>Readio-Operador</span>
                                         <span className={`font-bold uppercase ${
-                                            darkMode ? 'text-slate-700' : 'text-gray-400'
+                                            darkMode ? 'text-slate-700' : 'text-white'
                                         }`}>
                                             {usuarioLogueado}
                                         </span>
@@ -147,7 +150,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                 </div>
                             </div>
 
-                            <div className="hidden md:block flex-shrink-0 -ml-10 lg:-ml-25">
+                            <div className="hidden md:block flex-shrink-0 -ml-10 lg:-ml-18">
                                 <img
                                     src={Imss}
                                     alt="IMSS"
@@ -160,7 +163,8 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                         {/*Fecha*/}
                         <div className="w-full md:w-auto mt-0 pt-1 border-t border-dashed md:border-t-0 md:border-l md:pl-6 border-gray-500/20">
                             <div className="flex md:flex-col justify-between items-center md:items-end">
-                                <p className="text-[7px] md:text-[10px] font-bold text-gray-500 uppercase">
+                                <p className={`text-[7px] md:text-[10px] font-bold uppercase ${darkMode ?
+                                    'text-gray-500' : 'text-white'}`}>
                                     Fecha de Emisión
                                 </p>
                                 <p className={`text-[9px] md:text-sm font-bold leading-none md:mt-1 ${
@@ -173,276 +177,282 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                     </div>
                 </div>
 
-                <div className="flex flex-col flex-1 overflow-y-auto">  
-                {/* CUERPO DE LA FICHA */}
-                {/* CUERPO DE LA FICHA - SECCIÓN PACIENTE */}
-                <div className="p-2 md:p-10 space-y-4 md:space-y-6">
+                <div className="flex flex-col flex-1 h-screen md:h-auto min-h-0">  
+                    {/* CUERPO DE LA FICHA */}
+                    {/* CUERPO DE LA FICHA - SECCIÓN PACIENTE */}
+                    <div className="flex-1 min-h-0">
+
+                        <div className="h-full overflow-y-auto md:overflow-y-visible">
+
+                            <div className="p-3 md:p-3">
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                     
-                        {/* GRUPO: DATOS DEL PACIENTE */}
-                        <section className={`p-4 md:p-6 rounded-2xl border transition-all ${
-                            darkMode ? 'bg-slate-800/30 border-slate-700/50' : 'bg-gray-50 border-gray-100'
-                        }`}>
-                            <div className="flex items-center gap-3 mb-6">
-                                <div className={`w-1 h-5 rounded-full ${darkMode ? 'bg-blue-500' : 'bg-blue-600'}`} />
-                                    <div className={`p-2 rounded-lg ${darkMode ? 'bg-slate-800' : 'bg-blue-50'}`}>
-                                        <User className={`w-6 h-6 ${
-                                            darkMode ? 'text-slate-400' : 'text-blue-400'
-                                        }`} />
-                                    </div>
-                                    <h2 className={`text-[11px] font-bold uppercase tracking-widest ${darkMode ? 'text-gray-300' : 'text-slate-800'}`}>
-                                        Información del Paciente
-                                    </h2>
+                                    {/* GRUPO: DATOS DEL PACIENTE */}
+                                    <section className={`p-3 md:p-3 rounded-xl border transition-all ${
+                                        darkMode ? 'bg-slate-800/30 border-slate-700/50' : 'bg-gray-50 border-gray-100'
+                                    }`}>
+                                        <div className="flex items-center gap-2 mb-3">
+                                            <div className={`w-1 h-4 rounded-full ${darkMode ? 'bg-blue-500' : 'bg-blue-600'}`} />
+                                                <div className={`p-1.5 rounded-lg ${darkMode ? 'bg-slate-800' : 'bg-blue-50'}`}>
+                                                    <User className={`w-4 h-4 ${
+                                                        darkMode ? 'text-slate-400' : 'text-blue-400'
+                                                    }`} />
+                                                </div>
+                                                <h2 className={`text-[10px] font-bold uppercase tracking-widest ${darkMode ? 'text-gray-300' : 'text-slate-800'}`}>
+                                                    Información del Paciente
+                                                </h2>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 px-1 md:px-2">
+                                            {/* Nombre Completo */}
+                                            <div className="md:col-span-2 flex flex-col gap-0.5">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    Nombre del Paciente
+                                                </label>
+                                                <span className={`text-xs font-bold uppercase leading-tight ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                    {nombrepaciente || 'NO DEFINIDO'}
+                                                </span>
+                                            </div>
+
+                                            {/* Edad*/}
+                                            <div className="md:col-span-1 flex flex-col gap-0.5 md:border-l md:border-l md:pl-4 border-gray-700/20">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    Edad
+                                                </label>
+                                                <span className={`text-xs font-bold ${
+                                                darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                    {edadasignada || '--'} <span className="text-[9px] font-medium text-gray-500">Años</span>
+                                                </span>
+                                            </div>
+                                            
+                                            {/* NSS */}
+                                            <div className="md:col-span-1 flex flex-col gap-0.5 md:border-l md:pl-4 border-gray-700/20">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    NSS / Agregado
+                                                </label>
+                                                <span className={`text-xs font-bold ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                        {numeroSeguridad || '0000-00-0000'}
+                                                </span>
+                                            </div>
+
+                                            {/* Cama */}
+                                            <div className="md:col-span-1 flex flex-col gap-0.5 pt-1 border-t border-gray-700/10 md:border-t-0 md:pt-0">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                Habitación / Cama
+                                                </label>
+                                                <span className={`text-xs font-bold ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                    {CamaAsignada || '--'}
+                                                </span>
+                                            </div>
+                                            {/*Diagnostico*/}
+                                            <div className="md:col-span-3 flex flex-col gap-0.5 pt-1 border-t border-gray-700/10 md:border-t-0 md:pt-0 md:border-l md:pl-4">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                Diagnostico
+                                                </label>
+                                                <span className={`text-xs font-bold uppercase ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                        {DiagnosticoAsig || 'NO DEFINIDO'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    {/* GRUPO: DATOS DEL SERVICIO */}
+                                    <section className={`p-3 md:p-3 rounded-xl border transition-all ${
+                                        darkMode ? 'bg-blue-500/5 border-blue-500/10': 'bg-blue-50/50 border-blue-100/50'
+                                    }`}>
+                                        <div className="flex items-center gap-2 mb-3">
+                                            <div className={`w-1 h-4 rounded-full ${darkMode ? 'bg-blue-500' : 'bg-blue-600'}`} />
+                                                <div className={`p-1.5 rounded-md ${darkMode ? 'bg-slate-800' : 'bg-blue-50'}`}>
+                                                    <Clipboard className={`w-4 h-4 ${
+                                                        darkMode ? 'text-slate-400' : 'text-blue-400'
+                                                    }`} />
+                                                </div>
+                                                <h2 className={`text-[10px] font-bold uppercase tracking-widest ${darkMode ? 'text-gray-300' : 'text-slate-800'}`}>
+                                                    Información del Servicio
+                                                </h2>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 px-1 md:px-2">
+                                            {/* Tipo de Servicio*/}
+                                            <div className="md:col-span-2 flex flex-col gap-0.5">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    Tipo de Servicio
+                                                </label>
+                                                <span className={`text-xs font-bold uppercase ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                    {SeleccionServicio || 'NO DEFINIDO'}
+                                                </span>
+                                            </div>
+
+                                            {/* Tipo de traslado*/}
+                                            <div className="md:col-span-1 flex flex-col gap-0.5 md:border-l md:pl-4 border-gray-700/20">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    Tipo de Traslado
+                                                </label>
+                                                <span className={`text-xs font-bold uppercase ${
+                                                darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                    {seleccionTraslado || 'NO DEFINIDO'} 
+                                                </span>
+                                            </div>
+                                            
+                                            {/* Codigo */}
+                                            <div className="md:col-span-1 flex flex-col gap-0.5 md:border-l md:pl-4 border-gray-700/20">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    Codigo de aceptación
+                                                </label>
+                                                <span className={`text-xs font-bold uppercase ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                        {CodigoAcept || '0000'}
+                                                </span>
+                                            </div>
+
+                                            {/* Origen */}
+                                            <div className="md:col-span-2 flex flex-col gap-0.5 pt-1 border-t border-gray-700/10 md:border-t-0 md:pt-0">                                                        
+                                                <label className="flex items-center gap-1 text-[9px] font-bold text-gray-350 uppercase ">
+                                                    <MapPin className={`w-2.5 h-2.5 ${
+                                                        darkMode ? 'text-slate-350' : 'text-blue-400'
+                                                    }`} />
+                                                Origen
+                                                </label>
+                                                
+                                                <span className={`text-xs font-bold uppercase ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                        {Origen || '--'}
+                                                </span>
+                                                
+                                            </div>
+
+                                            {/*Destino*/}
+                                            <div className="md:col-span-2 flex flex-col gap-0.5 pt-1 border-t border-gray-700/10 md:border-t-0 md:pt-0 md:border-l md:pl-4">
+                                                <label className="flex items-center gap-1 text-[9px] font-bold text-gray-350 uppercase">
+                                                    <MapPinCheckInside className={`w-2.5 h-2.5 ${
+                                                        darkMode ? 'text-slate-350' : 'text-blue-400'
+                                                    }`} />
+                                                Destino
+                                                </label>
+                                                <span className={`text-xs font-bold uppercase ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                        {Destino || '--'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    {/* GRUPO: DATOS DEL RESPONSABLE */}
+                                    <section className={`p-3 md:p-3 rounded-xl border transition-all ${
+                                        darkMode ? 'bg-slate-800/30 border-slate-700/50' : 'bg-gray-50 border-gray-100'
+                                    }`}>
+                                        <div className="flex items-center gap-2 mb-3">
+                                            <div className={`w-1 h-4 rounded-full ${darkMode ? 'bg-blue-500' : 'bg-blue-600'}`} />
+                                                <div className={`p-1.5 rounded-md    ${darkMode ? 'bg-slate-800' : 'bg-blue-50'}`}>
+                                                    <Users className={`w-4 h-4 ${
+                                                        darkMode ? 'text-slate-400' : 'text-blue-400'
+                                                    }`} />
+                                                </div>
+                                                <h2 className={`text-[10px] font-bold uppercase tracking-widest ${darkMode ? 'text-gray-300' : 'text-slate-800'}`}>
+                                                    Información de los responsables
+                                                </h2>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 md:gap-3 px-1 md:px-2">
+                                            {/* Solicitante*/}
+                                            <div className="md:col-span-2 flex flex-col gap-0.5">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    Solicitante
+                                                </label>
+                                                <span className={`text-xs font-bold uppercase ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                    {nombreSol || 'NO DEFINIDO'}
+                                                </span>
+                                            </div>
+
+                                            {/* Contacto Solicitante */}
+                                            <div className="md:col-span-2 flex flex-col gap-0.5 md:border-l md:pl-4 border-gray-700/20">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    Contacto
+                                                </label>
+                                                <span className={`text-xs font-bold ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                        {telsol || '00-0000-0000'}
+                                                </span>
+                                            </div>
+
+                                            {/* Receptor*/}
+                                            <div className="md:col-span-2 flex flex-col gap-0.5 pt-1 border-t border-gray-700/10 md:border-t-0 md:pt-0">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    Receptor
+                                                </label>
+                                                <span className={`text-xs font-bold uppercase ${
+                                                darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                    {Receptor || 'NO DEFINIDO'} 
+                                                </span>
+                                            </div>
+                                            
+                                            {/* Contacto Receptor */}
+                                            <div className="md:col-span-2 flex flex-col gap-0.5 pt-1 border-t border-gray-700/10 md:border-t-0 md: pt-0 md:border-l md:pl-4">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    Contacto
+                                                </label>
+                                                <span className={`text-xs font-bold uppercase ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                        {Contactoreceptor || '00-0000-0000'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    {/* GRUPO: NOTAS */}
+                                    <section className={`p-3 md:p-3 rounded-xl border transition-all ${
+                                        darkMode ? 'bg-blue-500/5 border-blue-500/10': 'bg-blue-50/50 border-blue-100/50'
+                                    }`}>
+                                        <div className="flex items-center gap-2 mb-2">
+                                            <div className={`w-1 h-4 rounded-full ${darkMode ? 'bg-blue-500' : 'bg-blue-600'}`} />
+                                                <div className={`p-1.5 rounded-md ${darkMode ? 'bg-slate-800' : 'bg-blue-50'}`}>
+                                                    <NotepadText className={`w-4 h-4 ${
+                                                        darkMode ? 'text-slate-400' : 'text-blue-400'
+                                                    }`} />
+                                                </div>
+                                                <h2 className={`text-[10px] font-bold uppercase tracking-widest ${darkMode ? 'text-gray-300' : 'text-slate-800'}`}>
+                                                    Observaciones Adicionales
+                                                </h2>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-4 gap-1 px-1 md:px-2">
+                                            {/* Solicitante*/}
+                                            <div className="md:col-span-4 flex flex-col gap-2">
+                                                <label className="text-[9px] font-bold text-gray-350 uppercase">
+                                                    Notas
+                                                </label>
+                                                <span className={`text-xs leading-normal whitespace-pre-wrap ${
+                                                    darkMode ? 'text-white' : 'text-slate-900'
+                                                }`}>
+                                                    {notaspac || 'Sin observaciones registradas para este traslado.'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </section>
+                                </div>
                             </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6 px-1 md:px-4">
-                                {/* Nombre Completo - Ocupa 2 columnas */}
-                                <div className="md:col-span-2 flex flex-col gap-1">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                        Nombre del Paciente
-                                    </label>
-                                    <span className={`text-sm md:text-base font-bold uppercase leading-tight ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                        {nombrepaciente || 'NO DEFINIDA'}
-                                    </span>
-                                </div>
-
-                                {/* Edad*/}
-                                <div className="md:col-span-1 flex flex-col gap-1 md:border-l md:border-l md:pl-6 border-gray-700/20">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                        Edad
-                                    </label>
-                                    <span className={`font-bold ${
-                                    darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                        {edadasignada || '--'} <span className="text-[10px] font-medium text-gray-500">Años</span>
-                                    </span>
-                                </div>
-                                
-                                {/* NSS */}
-                                <div className="md:col-span-1 flex flex-col gap-1 md:border-l md:pl-6 border-gray-700/20">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                        NSS / Agregado
-                                    </label>
-                                    <span className={`font-bold ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                            {numeroSeguridad || '0000-00-0000'}
-                                    </span>
-                                </div>
-
-                                {/* Cama */}
-                                <div className="md:col-span-1 flex flex-col gap-1 pt-2 border-t border-gray-700/10 md:border-t-0 md:pt-0">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                    Habitación / Cama
-                                    </label>
-                                    <span className={`font-bold ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                        {CamaAsignada || '--'}
-                                    </span>
-                                </div>
-                                {/*Diagnostico*/}
-                                <div className="md:col-span-3 flex flex-col gap-1 pt-2 border-t border-gray-700/10 md:border-t-0 md:pt-0 md:border-l md:pl-6">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                    Diagnostico
-                                    </label>
-                                    <span className={`text-sm font-bold uppercase ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                            {DiagnosticoAsig || 'NO DEFINIDA'}
-                                    </span>
-                                </div>
-                            </div>
-                        </section>
-
-                        {/* Puedes agregar más secciones como "DIAGNÓSTICO" aquí abajo siguiendo el mismo patrón */}
-                        {/* GRUPO: DATOS DEL SERVICIO */}
-                        <section className={`p-4 md:p-6 rounded-2xl border transition-all ${
-                            darkMode ? 'bg-blue-500/5 border-blue-500/10': 'bg-blue-50/50 border-blue-100/50'
-                        }`}>
-                            <div className="flex items-center gap-3 mb-6">
-                                <div className={`w-1 h-5 rounded-full ${darkMode ? 'bg-blue-500' : 'bg-blue-600'}`} />
-                                    <div className={`p-2 rounded-lg ${darkMode ? 'bg-slate-800' : 'bg-blue-50'}`}>
-                                        <Clipboard className={`w-6 h-6 ${
-                                            darkMode ? 'text-slate-400' : 'text-blue-400'
-                                        }`} />
-                                    </div>
-                                    <h2 className={`text-[11px] font-bold uppercase tracking-widest ${darkMode ? 'text-gray-300' : 'text-slate-800'}`}>
-                                        Información del Servicio
-                                    </h2>
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6 px-1 md:px-4">
-                                {/* Tipo de Servicio*/}
-                                <div className="md:col-span-2 flex flex-col gap-1">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                        Tipo de Servicio
-                                    </label>
-                                    <span className={`font-bold uppercase ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                        {SeleccionServicio || 'NO DEFINIDO'}
-                                    </span>
-                                </div>
-
-                                {/* Tipo de traslado*/}
-                                <div className="md:col-span-1 flex flex-col gap-1 md:border-l md:pl-6 border-gray-700/20">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                        Tipo de Traslado
-                                    </label>
-                                    <span className={`font-bold uppercase ${
-                                    darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                        {seleccionTraslado || 'NO DEFINIDO'} 
-                                    </span>
-                                </div>
-                                
-                                {/* Codigo */}
-                                <div className="md:col-span-1 flex flex-col gap-1 md:border-l md:pl-6 border-gray-700/20">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                        Codigo de aceptación
-                                    </label>
-                                    <span className={`font-bold uppercase ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                            {CodigoAcept || '0000'}
-                                    </span>
-                                </div>
-
-                                {/* Origen */}
-                                <div className="md:col-span-2 flex flex-col gap-1 pt-2 border-t border-gray-700/10 md:border-t-0 md:pt-0">                                                        
-                                    <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-wider">
-                                        <MapPin className={`w-3 h-3 ${
-                                            darkMode ? 'text-slate-400' : 'text-blue-400'
-                                        }`} />
-                                    Origen
-                                    </label>
-                                    <div className="flex items-center gap-2">
-                                        <span className={`font-bold uppercase ${
-                                            darkMode ? 'text-white' : 'text-slate-900'
-                                        }`}>
-                                                {Origen || '--'}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                {/*Destino*/}
-                                <div className="md:col-span-2 flex flex-col gap-1 pt-2 border-t border-gray-700/10 md:border-t-0 md:pt-0 md:border-l md:pl-6">
-                                    <label className="flex items-center gap-1 text-[10px] font-bold text-gray-500 uppercase tracking-wider">
-                                        <MapPinCheckInside className={`w-3 h-3 ${
-                                            darkMode ? 'text-slate-400' : 'text-blue-400'
-                                        }`} />
-                                    Destino
-                                    </label>
-                                    <span className={`font-bold uppercase ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                            {Destino || '--'}
-                                    </span>
-                                </div>
-                            </div>
-                        </section>
-
-                        {/* GRUPO: DATOS DEL RESPONSABLE */}
-                        <section className={`p-4 md:p-6 rounded-2xl border transition-al${
-                            darkMode ? 'bg-slate-800/30 border-slate-700/50' : 'bg-gray-50 border-gray-100'
-                        }`}>
-                            <div className="flex items-center gap-3 mb-6">
-                                <div className={`w-1 h-5 rounded-full ${darkMode ? 'bg-blue-500' : 'bg-blue-600'}`} />
-                                    <div className={`p-2 rounded-lg ${darkMode ? 'bg-slate-800' : 'bg-blue-50'}`}>
-                                        <Users className={`w-6 h-6 ${
-                                            darkMode ? 'text-slate-400' : 'text-blue-400'
-                                        }`} />
-                                    </div>
-                                    <h2 className={`text-[11px] font-bold uppercase tracking-widest ${darkMode ? 'text-gray-300' : 'text-slate-800'}`}>
-                                        Información de los responsables
-                                    </h2>
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6 px-1 md:px-4">
-                                {/* Solicitante*/}
-                                <div className="md:col-span-2 flex flex-col gap-1">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                        Solicitante
-                                    </label>
-                                    <span className={`text-sm font-bold uppercase ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                        {nombreSol || 'NO DEFINIDO'}
-                                    </span>
-                                </div>
-
-                                {/* Contacto Solicitante */}
-                                <div className="md:col-span-2 flex flex-col gap-1 md:border-l md:pl-6 border-gray-700/20">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                        Contacto
-                                    </label>
-                                    <span className={`font-bold ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                            {telsol || '00-0000-0000'}
-                                    </span>
-                                </div>
-
-                                <div className="md:hidden border-t border-gray-700/10 my-2" />
-
-                                {/* Receptor*/}
-                                <div className="md:col-span-2 flex flex-col gap-1 pt-2 md:pt-0">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                        Receptor
-                                    </label>
-                                    <span className={`text-sm font-bold uppercase ${
-                                    darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                        {Receptor || 'NO DEFINIDO'} 
-                                    </span>
-                                </div>
-                                
-                                {/* Contacto Receptor */}
-                                <div className="md:col-span-1 flex flex-col gap-1 pt-2 md:pt-0 md:border-l md:pl-6 border-gray-700/20">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase">
-                                        Contacto
-                                    </label>
-                                    <span className={`font-bold uppercase ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                            {Contactoreceptor || '00-0000-0000'}
-                                    </span>
-                                </div>
-                            </div>
-                        </section>
-
-                        {/* GRUPO: NOTAS */}
-                        <section className={`p-4 md:p-6 rounded-2xl border transition-all ${
-                            darkMode ? 'bg-blue-500/5 border-blue-500/10': 'bg-blue-50/50 border-blue-100/50'
-                        }`}>
-                            <div className="flex items-center gap-3 mb-6">
-                                <div className={`w-1 h-5 rounded-full ${darkMode ? 'bg-blue-500' : 'bg-blue-600'}`} />
-                                    <div className={`p-2 rounded-lg ${darkMode ? 'bg-slate-800' : 'bg-blue-50'}`}>
-                                        <NotepadText className={`w-6 h-6 ${
-                                            darkMode ? 'text-slate-400' : 'text-blue-400'
-                                        }`} />
-                                    </div>
-                                    <h2 className={`text-[11px] font-bold uppercase tracking-widest ${darkMode ? 'text-gray-300' : 'text-slate-800'}`}>
-                                        Observaciones Adicionales
-                                    </h2>
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 px-1 md:px-4">
-                                {/* Solicitante*/}
-                                <div className="md:col-span-4 flex flex-col gap-2">
-                                    <label className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">
-                                        Notas
-                                    </label>
-                                    <span className={`text-sm leading-relaxed whitespace-pre-wrap ${
-                                        darkMode ? 'text-white' : 'text-slate-900'
-                                    }`}>
-                                        {notaspac || 'Sin observaciones registradas para este traslado.'}
-                                    </span>
-                                </div>
-                            </div>
-                        </section>
+                        </div>
                     </div>    
                 </div>   
 
@@ -450,35 +460,34 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                 <div className={`flex-none p-4 md:p-6 border-t flex flex-col md:flex-row justify-end items-stretch md:items-center gap-3 ${
                     darkMode ? 'bg-[#0f172a] border-gray-800' : 'bg-gray-50 border-gray-100'
                 }`}>
-                    <div className="flex gap-2 order-2 md:order-1">
-                        
-                        {/*Boton Copiar*/}
-                        <button
-                            onClick={CopiarComoImagen}
-                            disabled={copiando}
-                            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all ${
-                                copiando 
-                                    ? 'bg-green-500 text-white cursor-wait' 
-                                    : darkMode 
-                                        ? 'bg-blue-600/20 text-blue-400 hover:bg-blue-600/30' 
-                                        : 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-600/20'
-                            }`}
-                        >
-                            {copiando ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                            {copiando ? "Copiado al Portapapeles" : "Copiar Imagen"}
-                        </button>
 
-                        {/*Botn Cerrar*/}
-                        <button
-                            onClick={onClose}
-                            className={`flex-1 md:flex-none px-5 py-3 rounded-xl text-xs font-bold transition-all ${
-                                darkMode ? 'bg-gray-800 text-gray-300 hover:bg-gray-700' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
-                            }`}
-                        >
-                            Cerrar
-                        </button>
-                    </div>
-                        
+                    {/*Botn Cerrar*/}
+                    <button
+                        onClick={onClose}
+                        className={`flex-1 md:flex-none px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            darkMode ? 'bg-gray-800 text-gray-300 hover:bg-gray-700' : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+                        }`}
+                    >
+                        Cerrar
+                    </button>
+
+                    
+                    {/*Boton Copiar*/}
+                    <button
+                        onClick={CopiarComoImagen}
+                        disabled={copiando}
+                        className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                            copiando 
+                                ? 'bg-green-500 text-white cursor-wait' 
+                                : darkMode 
+                                    ? 'bg-blue-600/20 text-blue-400 hover:bg-blue-600/30' 
+                                    : 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-600/20'
+                        }`}
+                    >
+                        {copiando ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                        {copiando ? "Copiado al Portapapeles" : "Copiar Imagen"}
+                    </button>
+
                     {/*Boton traslado*/}
                     <button 
                         onClick={Enviar}
@@ -506,17 +515,15 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                <img
                                     src={LogoEmpresa}
                                     alt="Terapia Móvil"
-                                    className={`w-15 h-15 lg:w-20 h-20 object-contain ${
-                                        !darkMode ? 'invert brightness-0 invert' : '' 
-                                    }`}
+                                    className="w-16 h-16 lg:w-24 h-24 object-contain -ml-1" 
+                                    
                                 />
                             </div>
                             <div className="flex flex-shrink-0 items-center">
                                 <img
                                     src={Imss}
                                     alt="IMSS"
-                                    className={`w-18 h-18 lg:w-25 h-25 object-contain -ml-1 ${
-                                        !darkMode ? 'invert brightness-0 invert' : ''}`}
+                                    className="w-18 h-18 lg:w-28 h-28 object-contain -ml-1"
                                 />
                             </div>
                             <h1 className="text-3xl font-black tracking-tight text-slate-900">
@@ -539,7 +546,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                         <div className="grid grid-cols-5 divide-x divide-slate-100">
                             <div className="p-5">
                                 <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Folio</p>
-                                <p className="text-sm font-black text-slate">{folioSugerido}</p>
+                                <p className="text-sm font-black text-slate">{folioSugerido ? folioSugerido.replace(/^IMSS-/, '') : '---'}</p>
                             </div>
                             <div className="p-5">
                                 <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Solicitante</p>
@@ -570,28 +577,28 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                             
                             <div className="bg-slate-50/50 rounded-xl border border-slate-100 overflow-hidden">
                                 <div className="grid grid-cols-5 divide-x divide-slate-100">
-                                    <div className="p-5">
+                                    <div className="p-5 bg-slate-100/50">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Tipo de Servicio</p>
                                         <p className="text-[13px] font-black text-slate-800 leading-tight uppercase">
                                             {SeleccionServicio}
                                         </p>
                                     </div>
 
-                                    <div className="p-5">
+                                    <div className="p-5 bg-slate-100/50">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Tipo de Traslado</p>
                                         <p className="text-[13px] font-black text-slate-800 uppercase">
                                             {seleccionTraslado}
                                         </p>
                                     </div>
 
-                                    <div className="p-5">
+                                    <div className="p-5 bg-slate-100/50">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Origen</p>
                                         <p className="text-[13px] font-black text-slate-800 leading-tight">
                                             {Origen}
                                         </p>
                                     </div>
 
-                                    <div className="p-5">
+                                    <div className="p-5 bg-slate-100/50">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Destino</p>
                                         <p className="text-[13px] font-black text-slate-800 leading-tight">
                                             {Destino}
@@ -647,22 +654,22 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                         </p>
                                     </div>
 
-                                    <div className="p-5 bg-slate-100/50">
+                                    <div className="p-5">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Habitacion / Cama</p>
                                         <p className="text-sm font-black text-slate">
                                             {CamaAsignada}
                                         </p>
                                     </div>
 
-                                    <div className="p-5 bg-slate-100/50">
-                                        <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Diagnostico / Cama</p>
+                                    <div className="p-5">
+                                        <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Diagnostico</p>
                                         <p className="text-sm font-black text-slate">
                                             {DiagnosticoAsig}
                                         </p>
                                     </div>
 
-                                    <div className="p-5 bg-slate-100/50 col-span-2">
-                                        <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Notas / Cama</p>
+                                    <div className="p-5">
+                                        <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Notas</p>
                                         <p className="text-sm font-black text-slate">
                                             {notaspac}
                                         </p>
@@ -685,6 +692,8 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                     
                                     <p className="text-sm font-black text-slate">
                                         Hoja de subrogación con sellos y firmas
+                                    </p>
+                                    <p className="text-sm font-black text-slate">
                                         Hoja de envio con sellos y firmas
                                     </p>
                                     <p className="text-sm font-black text-slate">
@@ -697,6 +706,17 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                         Hoja de vigencia del paquete
                                     </p>
                                 </div>
+                                <div className="p-5">
+
+                                    <p className="text-sm font-black text-slate">
+                                        ¿Los datos son correctos?
+                                    </p>
+
+                                    <p className='flex items-center gap-1.5 text-sm text-slate'> Si <Square className="w-4 h-4"/>  No <Square className="w-4 h-4"/></p>
+
+
+                                </div>
+
                             </div>
                         </div>            
                     </div>

@@ -61,11 +61,40 @@ const formatearParaInputTime = (valor) => {
 };
 
 const limpiarHoraSheets = (hora) => {
-  if (!hora || hora === ' ') return '';
+  if (!hora || String(hora).trim() === '') return '';
 
-  const str = String(hora).trim();
+  let str = String(hora).trim();
 
-  // Hora ISO de Google Sheets
+  // 1. Manejar formato de Google Sheets con "a.m." / "p.m." (Ej: "2:02:00 p.m.")
+  if (str.toLowerCase().includes('m.')) {
+    // Normalizamos quitando los puntos internos del indicador de am/pm para trabajar mejor
+    // "2:02:00 p.m." -> "2:02:00 pm"
+    const strNormalizado = str.toLowerCase().replace(/\./g, ''); 
+    
+    // Separamos la parte del tiempo del indicador (am/pm)
+    // "2:02:00 pm" -> ["2:02:00", "pm"]
+    const partes = strNormalizado.split(/\s+/);
+    if (partes.length >= 2) {
+      const tiempo = partes[0]; // "2:02:00"
+      const indicador = partes[1]; // "pm"
+      
+      // Separamos horas, minutos y segundos
+      let [horas, minutos] = tiempo.split(':');
+      let h = parseInt(horas, 10);
+
+      // Conversión a formato de 24 horas
+      if (indicador === 'pm' && h < 12) h += 12;
+      if (indicador === 'am' && h === 12) h = 0;
+
+      // Formateamos con ceros a la izquierda (Ej: "14:02")
+      const horasFormato = String(h).padStart(2, '0');
+      const minutosFormato = String(minutos).padStart(2, '0');
+
+      return `${horasFormato}:${minutosFormato}`;
+    }
+  }
+
+  // 2. Hora ISO estándar de Google Sheets (Ej: "2026-06-10T14:02:00.000Z")
   if (str.includes('T')) {
     const date = new Date(str);
 
@@ -78,26 +107,35 @@ const limpiarHoraSheets = (hora) => {
     }
   }
 
-  return formatearParaInputTime(str);
+  // 3. Fallback por si ya viene limpio o pasa por otra función externa
+  return typeof formatearParaInputTime === 'function' ? formatearParaInputTime(str) : str;
 };
 
+  const [Activacion, setActivacion] = useState(formatearParaInputTime(servicio.h_activacion));
+  const [salidaBase, setSalidaBase] = useState(formatearParaInputTime(servicio.h_sal_base))
   const [llegadaOrigen, setLlegadaOrigen] = useState(formatearParaInputTime(servicio.h_origen));
   const [inicioTraslado, setInicioTraslado] = useState(formatearParaInputTime(servicio.h_inicio));
   const [llegadaDestino, setLlegadaDestino] = useState(formatearParaInputTime(servicio.h_destino));
+  const [regreso, setRegreso] = useState(formatearParaInputTime(servicio.h_regreso));
+  const [llegadaRegreso, setLlegadaRegreso] =useState(formatearParaInputTime(servicio.h_lleg_regreso))
   const [finServicio, setFinServicio] = useState(formatearParaInputTime(servicio.h_final));
   const [llegadaBase, setLlegadaBase] = useState (formatearParaInputTime(servicio.h_llegada));
   const [nota, setNota] = useState(servicio.paciente_nota || '');
+  const [notaOriginal, setNotaOriginal] = useState("");
   const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
   const [confirmandoFinalizacion, setConfirmandoFinalizacion] = useState(false);
   const idUsuario = localStorage.getItem("user_id") || "Usuario Invitado";
+  const nombreUsuario = localStorage.getItem("user_name") || "Usuario Incitado";
   const [unidadSeleccionada, setUnidadSeleccionada] = useState(null);
   const [hospitalOrigenSeleccionado, setHospitalOrigenSeleccionado] = useState(null);
   const [hospitalDestinoSeleccionado, setHospitalDestinoSeleccionado] = useState(null);
   const [idOrigen, setIdOrigen] = useState(servicio.id_hospital_origen || '');
   const [idDestino, setIdDestino] = useState(servicio.id_hospital_destino || '');
+  const [motivoFin, setMotivoFin] = useState(null);
 
   
   const [isModifying, setIsModifying] = useState(false);
+  const [isLoading, setIsLoading] =useState(false);
   const [modForm, setModForm] = useState({
     prioridad: servicio.prioridad || '',
     tipo_traslado: servicio.tipo_traslado || '',
@@ -185,16 +223,27 @@ const limpiarHoraSheets = (hora) => {
   if (servicio.folio_imss) {
     eventos.push({
       fecha: formatearFechaBitacora(servicio.fecha, servicio.h_creacion),
-      usuario: idUsuario,
+      usuario: nombreUsuario,
       evento: 'CREACIÓN DE FOLIO'
     });
   }
 
   if (servicio.unidad_clave) {
     eventos.push({
-      fecha: formatearFechaBitacora(servicio.fecha, servicio.h_asignacion),
-      usuario: idUsuario,
+      fecha: formatearFechaBitacora(servicio.fecha, servicio.h_activacion),
+      usuario: nombreUsuario,
       evento: `ASIGNACIÓN DE UNIDAD (${servicio.unidad_clave})`
+    });
+  }
+
+  if (servicio.h_sal_base && servicio.h_sal_base !== ' ') {
+    eventos.push({
+      fecha: formatearFechaBitacora(
+        servicio.fecha,
+        servicio.h_sal_base
+      ),
+      usuario: 'OPERADOR',
+      evento: 'SALIDA DE LA BASE O PUNTO FIJO'
     });
   }
 
@@ -231,6 +280,39 @@ const limpiarHoraSheets = (hora) => {
     });
   }
 
+  if (servicio.h_regreso && servicio.h_regreso !== ' ') {
+    eventos.push({
+      fecha: formatearFechaBitacora(
+        servicio.fecha,
+        servicio.h_regreso
+      ),
+      usuario: 'OPERADOR',
+      evento: 'REGRESO A ORIGEN'
+    });
+  }
+  
+  if (servicio.h_lleg_regreso && servicio.h_lleg_regreso !== ' ') {
+    eventos.push({
+      fecha: formatearFechaBitacora(
+        servicio.fecha,
+        servicio.h_lleg_regreso
+      ),
+      usuario: 'OPERADOR',
+      evento: 'LLEGADA DE REGRESO A ORIGEN'
+    });
+  }
+  
+  if (servicio.h_llegada && servicio.h_llegada !== ' ') {
+    eventos.push({
+      fecha: formatearFechaBitacora(
+        servicio.fecha,
+        servicio.h_llegada
+      ),
+      usuario: 'OPERADOR',
+      evento: 'LLEGADA DE REGRESO A BASE O PUNTO FIJO'
+    });
+  }
+
   if (servicio.h_final && servicio.h_final !== ' ') {
     eventos.push({
       fecha: formatearFechaBitacora(
@@ -242,18 +324,25 @@ const limpiarHoraSheets = (hora) => {
     });
   }
 
-  if (modForm.motivo) {
+  if (servicio.paciente_nota && servicio.paciente_nota.trim() !== "") {
+    const lineasNotas = servicio.paciente_nota.split("\n");
+
+    lineasNotas.forEach((linea) =>{
+      if (linea.trim() !== "") {
+        eventos.push({
+          fecha: "Actualizacion de seguimiento",
+          usuario: "SISTEMA",
+          evento: linea.trim().toUpperCase()
+        });
+      }
+    });
+  }
+
+  if (isModifying && modForm.motivo) {
     eventos.push({
-      fecha:
-        new Date().toLocaleDateString('es-MX') +
-        ' ' +
-        new Date().toLocaleTimeString('es-MX', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false
-        }),
+      fecha: new Date().toLocaleDateString('es-MX') + ' ' + new Date().toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit', hour12: false}),
       usuario: 'OPERADOR',
-      evento: `MODIFICACIÓN: ${modForm.motivo}`
+      evento: `NUEVA MODIFICACION: ${modForm.motivo.toUpperCase()}`
     });
   }
 
@@ -266,13 +355,13 @@ const limpiarHoraSheets = (hora) => {
   const overlayClass = "fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-300";
   
   // Modal: En móvil ocupa casi toda la pantalla y tiene scroll interno
-  const modalClass = `w-full max-w-5xl h-full sm:h-auto max-h-[100vh] sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden transform transition-all animate-in zoom-in-95 duration-300 ${
+  const modalClass = `w-full max-w-6xl h-full sm:h-auto max-h-[100vh] sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden transform transition-all animate-in zoom-in-95 duration-300 ${
     darkMode ? 'bg-[#0b1120] border-x-0 sm:border border-gray-800' : 'bg-white border-x-0 sm:border border-gray-100'
   }`;
   
-  const headerLabelClass = "text-[10px] font-bold uppercase text-gray-500 tracking-wider";
+  const headerLabelClass = `text-[10px] font-bold uppercase tracking-wider ${darkMode ? 'text-white' : 'text-gray-700'}`;
   const sectionClass = `p-5 sm:p-6 ${darkMode ? 'border-b border-gray-800' : 'border-b border-gray-100'}`;
-  const sectionTitleClass = "text-sm font-bold flex items-center gap-2 mb-5 uppercase tracking-widest text-gray-400";
+  const sectionTitleClass = `text-sm font-bold flex items-center gap-2 mb-5 uppercase tracking-widest ${darkMode ? 'text-white' : 'text-gray-700'}`;
 
   const bitacoraMock = [
     { fecha: '16/04/2026 19:40', usuario: 'SISTEMA', evento: 'CREACIÓN DE FOLIO' },
@@ -280,7 +369,20 @@ const limpiarHoraSheets = (hora) => {
   ];
 
   const handleActualizar = async () => {
+
         const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
+
+        setIsLoading(true);
+
+        let notaFinal = nota;
+        if (isModifying && modForm.motivo && modForm.motivo.trim() !== "") {
+          const horaActual = new Date().toLocaleTimeString('es-MX', {hour: '2-digit', minute: '2-digit', hour12: false});
+          const renglonModificacion = `[${horaActual}] MODIFICACIÓN: ${modForm.motivo.trim()}`;
+
+          notaFinal = notaFinal && notaFinal.trim() !== ""
+            ? `${notaFinal.trim()}\n${renglonModificacion}`
+            : renglonModificacion;
+        }
         // Definimos variables por defecto
         let nuevoEstatusClave = "ASIGNADO";
         let nuevoEstatusNombre = "Asignado";
@@ -293,6 +395,21 @@ const limpiarHoraSheets = (hora) => {
             nuevoEstatusNombre = "Finalizado";
             nuevoEstatusVisual = "closed";
             nuevoEstatusUnidad = "EN_SERVICIO"; // La unidad se libera
+        } else if (llegadaBase && llegadaBase != ' ') {
+            nuevoEstatusClave = "EN_BASE";
+            nuevoEstatusNombre = "En_Base";
+            nuevoEstatusVisual = "At_the_base";
+            nuevoEstatusUnidad = "EN_SERVICIO";
+        } else if (llegadaRegreso && llegadaRegreso !== ' ') {
+            nuevoEstatusClave = "EN_SITIO";
+            nuevoEstatusNombre = "En Sitio";
+            nuevoEstatusVisual = "active";
+            nuevoEstatusUnidad = "EN_SERVICIO";
+        } else if (regreso && regreso !== ' ') {
+            nuevoEstatusClave = "EN_TRASLADO"
+            nuevoEstatusNombre = "En Traslado";
+            nuevoEstatusVisual = "tracking";
+            nuevoEstatusUnidad = "EN_SERVICIO";
         } else if (llegadaDestino && llegadaDestino !== ' ') {
             nuevoEstatusClave = "EN_DESTINO";
             nuevoEstatusNombre = "En Destino";
@@ -308,29 +425,39 @@ const limpiarHoraSheets = (hora) => {
             nuevoEstatusNombre = "En Sitio";
             nuevoEstatusVisual = "active";
             nuevoEstatusUnidad = "EN_SERVICIO";
+        } else if (salidaBase && salidaBase !== ' ') {
+            nuevoEstatusClave = "EN_CAMINO";
+            nuevoEstatusNombre = "En_Camino";
+            nuevoEstatusVisual = "On_the_way";
+            nuevoEstatusUnidad = "EN_SERVICIO";
         }
+        
         const idunicoBitacora = `BIT-${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
         
         const UpdateHoras = {
             targetSheet: "OPS_IMSS",
             primaryKey: "folio_imss",
             "folio_imss": servicio?.folio_imss,
-            "id_hospital_origen": idOrigen || hospital_origen_id || '',
+            "id_hospital_origen": idOrigen || modForm.hospital_origen_id || '',
             "hospital_origen": modForm.hospital_origen || servicio.hospital_origen || ' ',
-            "id_hospital_destino": idDestino || hospital_destino_id || '',
+            "id_hospital_destino": idDestino || modForm.hospital_destino_id || '',
             "hospital_destino": modForm.hospital_destino || servicio.hospital_destino || ' ',
             "tipo_traslado": modForm.tipo_traslado || servicio.tipo_traslado || ' ',
             "unidad_clave": modForm.unidad_clave || servicio.unidad_clave || ' ',
             "prioridad": modForm.prioridad || servicio.prioridad || ' ',
+            "h_sal_base": salidaBase || ' ',
             "h_origen": llegadaOrigen || ' ',
             "h_inicio": inicioTraslado || ' ',
             "h_destino": llegadaDestino || ' ',
+            "h_regreso": regreso || ' ',
+            "h_lleg_regreso": llegadaRegreso || ' ',
             "h_llegada": llegadaBase || ' ',
             "h_final": finServicio || ' ',
             // Valores dinámicos calculados arriba
             "estatus_clave": nuevoEstatusClave,
             "estatus_nombre": nuevoEstatusNombre,
-            "estatus_visual": nuevoEstatusVisual
+            "estatus_visual": nuevoEstatusVisual,
+            "paciente_nota": notaFinal
         };
 
         const UpdateEstado = {
@@ -389,16 +516,29 @@ const limpiarHoraSheets = (hora) => {
             if (onSave) {
                 onSave({
                     ...servicio, // Mantenemos los datos anteriores
+                    hospital_origen: modForm.hospital_origen || servicio.hospital_origen,
+                    hospital_destino: modForm.hospital_destino || servicio.hospital_destino,
+                    tipo_traslado: modForm.tipo_traslado || servicio.tipo_traslado,
+                    unidad_clave: modForm.unidad_clave || servicio.unidad_clave,
+                    prioridad: modForm.prioridad || servicio.prioridad,
+                    h_sal_base: salidaBase,
                     h_origen: llegadaOrigen,
                     h_inicio: inicioTraslado,
                     h_destino: llegadaDestino,
-                    h_final: finServicio,
+                    h_regreso: regreso,
+                    h_lleg_regreso: llegadaRegreso,
                     h_llegada: llegadaBase,
-                    estatus_clave: nuevoEstatusClave, // Esto detonará el cambio de color
+                    h_final: finServicio,
+                    estatus_clave: nuevoEstatusClave,
                     estatus_nombre: nuevoEstatusNombre,
-                    estatus_visual: nuevoEstatusVisual
+                    estatus_visual: nuevoEstatusVisual,
+                    paciente_nota: notaFinal
                 });
             }
+            setModForm(prev => ({ ...prev, motivo: "" }));
+          setIsLoading(false);
+          setIsModifying(false);
+
             onClose();
 
         } catch (error) {
@@ -409,7 +549,7 @@ const limpiarHoraSheets = (hora) => {
 
   const iniciarCancelacion = () => {
     setConfirmandoCancelacion(true);
-};
+  };
   
   const Cancelacion = async () => {
           const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
@@ -425,7 +565,8 @@ const limpiarHoraSheets = (hora) => {
               "estatus_nombre": "Cancelado",
               "estatus_visual": "cancelled",
               "activo": "FALSE",
-              "finalizado": "TRUE"
+              "finalizado": "TRUE",
+              "motivo_fin": motivoFin
           };
   
           const UpdateEstado = {
@@ -442,7 +583,7 @@ const limpiarHoraSheets = (hora) => {
           "fecha": new Date().toLocaleString( 'es-MX', { day: '2-digit', month: '2-digit', year: 'numeric', }),
           "hora": new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           "accion": "CANCELACION DE SERVICIO",
-          "comentario": "SE CANCELO EL SERVICIO DESDE EL SEGUIMIENTO POR EL OPERADOR",
+          "comentario": `SE CANCELO EL SERVICIO DESDE EL SEGUIMIENTO POR EL OPERADOR: ${motivoFin}`,
           "estatus": servicio?.estatus_clave || '---',
           "created_by_id": "OPERADOR" 
         };
@@ -505,14 +646,15 @@ const limpiarHoraSheets = (hora) => {
               "estatus_nombre": "Finalizado",
               "estatus_visual": "closed",
               "activo": "TRUE",
-              "finalizado": "TRUE"
+              "finalizado": "TRUE",
+              "motivo_fin": motivoFin
           };
   
           const UpdateEstado = {
-            targetSheet: "OPS_ASIGNACIONES", // Indicamos a qué tabla va
+            targetSheet: "OPS_ASIGNACIONES", 
             primaryKey: "unidad_clave",
             "unidad_clave":servicio?.unidad_clave,
-            "estatus_asignacion": "ACTIVA" // La unidad se libera,
+            "estatus_asignacion": "ACTIVA" 
           };
   
   
@@ -555,9 +697,13 @@ const limpiarHoraSheets = (hora) => {
 useEffect(() => {
   if (servicio && isOpen) {
     // Sincronizamos el estado local con los nuevos datos del servicio
+    setActivacion(formatearParaInputTime(servicio.h_activacion));
+    setActivacion(formatearParaInputTime(servicio.h_sal_base))
     setLlegadaOrigen(formatearParaInputTime(servicio.h_origen));
     setInicioTraslado(formatearParaInputTime(servicio.h_inicio));
     setLlegadaDestino(formatearParaInputTime(servicio.h_destino));
+    setRegreso(formatearParaInputTime(servicio.h_regreso));
+    setLlegadaRegreso(formatearParaInputTime(servicio.h_lleg_regreso));
     setFinServicio(formatearParaInputTime(servicio.h_final));
     setLlegadaBase(formatearParaInputTime(servicio.h_llegada));
     setNota(servicio.paciente_nota || '');
@@ -572,6 +718,14 @@ useEffect(() => {
     });
   }
 }, [servicio, isOpen]); 
+
+useEffect(() => {
+  if (servicio && servicio.paciente_nota) {
+    const textoConEspacio = servicio.paciente_nota + "\n";
+    setNota(textoConEspacio);
+    setNotaOriginal(textoConEspacio)
+  }
+}, [servicio]);
 
   return (
     <div className={overlayClass} onClick={onClose}>
@@ -610,29 +764,39 @@ useEffect(() => {
               {/* Tiempos: 1 col en móvil, 2 en tablet, 4 en desktop */}
               <section className="space-y-4">
                 <h3 className={sectionTitleClass}><Clock className="w-4 h-4 text-blue-500" /> Tiempos del Servicio</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 ">
+                  <TimeInput label="Activacion" value={Activacion || ""} onChange={setActivacion} onClick={() => establecerHoraActual(setActivacion)} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Salida de Base" value={salidaBase || ""} onChange={setSalidaBase} onClick={() => establecerHoraActual(setSalidaBase)} darkMode={darkMode} showClear={false}/>
                   <TimeInput label="Llegada al origen" value={llegadaOrigen || ""} onChange={setLlegadaOrigen} onClick={() => establecerHoraActual(setLlegadaOrigen)} darkMode={darkMode} showClear={false}/>
                   <TimeInput label="Inicio de traslado" value={inicioTraslado || ""} onChange={setInicioTraslado} onClick={() => establecerHoraActual(setInicioTraslado)} darkMode={darkMode} showClear={false}/>
                   <TimeInput label="Llegada a destino" value={llegadaDestino || ""} onChange={setLlegadaDestino} onClick={() => establecerHoraActual(setLlegadaDestino)} darkMode={darkMode} showClear={false}/>
-                  <TimeInput label="Fin de servicio" value={finServicio || ""} onChange={setFinServicio} onClick={() => establecerHoraActual(setFinServicio)} darkMode={darkMode} showClear={false}/>
-                  <TimeInput label="Llegada a la base" value={llegadaBase || ""} onChange={setLlegadaBase} onClick={() => establecerHoraActual(setLlegadaBase)} darkMode={darkMode} showClear={false}/>  
+                  <TimeInput label="Regreso a origen" value={regreso || ""} onChange={setRegreso} onClick={() => establecerHoraActual(setRegreso)} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Llegada a origen (redondo)" value={llegadaRegreso || ""} onChange={setLlegadaRegreso} onClick={() => establecerHoraActual(setLlegadaRegreso)} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Llegada a base" value={llegadaBase || ""} onChange={setLlegadaBase} onClick={() => establecerHoraActual(setLlegadaBase)} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Fin de servicio" value={finServicio || ""} onChange={setFinServicio} onClick={() => establecerHoraActual(setFinServicio)} darkMode={darkMode} showClear={false}/>  
                 </div>
               </section>
 
               <section className="space-y-3">
-                <label className={headerLabelClass}><Edit3 className="w-3.5 h-3.5 text-blue-500" /> Nota de seguimiento</label>
-                <textarea 
-                  rows="4" 
-                  className={`w-full px-4 py-3 text-sm rounded-lg border resize-none transition-all outline-none
-                    ${darkMode ? 'bg-gray-800/50 border-gray-700 text-white focus:border-blue-500' : 'bg-gray-50 border-gray-200 text-gray-900 focus:border-blue-400'}`}
-                  placeholder="Escribir actualización..."
-                  value={nota}
-                  onChange={(e) => setNota(e.target.value)}
-                />
+                <label className={headerLabelClass}>
+                  <Edit3 className="w-3.5 h-3.5 text-blue-500" /> Nota de seguimiento </label>
+                  <textarea 
+                    rows="4" 
+                    className={`w-full px-4 py-3 text-sm rounded-lg border resize-none transition-all outline-none
+                      ${darkMode ? 'bg-gray-800/50 border-gray-700 text-white focus:border-blue-500' : 'bg-gray-50 border-gray-200 text-gray-900 focus:border-blue-400'}`}
+                    placeholder="Escribir actualización..."
+                    value={nota}
+                    onChange={(e) =>{
+                      const valorNuevo = e.target.value;
+                      if (valorNuevo.startsWith(notaOriginal)) {
+                        setNota(valorNuevo)
+                      }
+                  }}
+                  />
               </section>
             </div>
 
-            {/* Bitácora: Visible abajo en móvil */}
+            {/* Bitácora */}
             <aside className={`p-5 rounded-2xl border ${darkMode ? 'bg-gray-900/40 border-gray-800' : 'bg-gray-50 border-gray-100'}`}>
               <h3 className={sectionTitleClass}><ClipboardList className="w-4 h-4 text-amber-500" /> Bitácora Operativa</h3>
               <div className="space-y-6 h-auto sm:max-h-[400px] overflow-y-auto font-mono text-[11px] pr-2 custom-scrollbar">
@@ -695,11 +859,28 @@ useEffect(() => {
               ¿Estás seguro de cancelar este folio? Esta acción es irreversible.
             </p>
 
+            <div className="mb-4">
+              <label  htmlFor='motivo' className={`block text-xs font-semibold mb-1.5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                Motivo de la Cancelación
+              </label>
+              <textarea
+                rows={3}
+                value={motivoFin}
+                onChange={(e) => setMotivoFin(e.target.value)}
+                placeholder="Escribe aqui la razon..."
+                className={`w-full text-sm p-3 rounded-xl border resize-none focus:outline-none focus:ring-2 focus:ring-red-500 transition-all ${
+                  darkMode 
+                    ? 'bg-[#0f172a] text-white border-gray-600 placeholder-gray-500 focus:border-red-500' 
+                    : 'bg-gray-50 text-gray-800 border-gray-200 placeholder-gray-400 focus:border-red-500'}`}
+            />
+            </div>
+
             <div className="flex gap-3">
               <button 
                 onClick={(e) =>{
                   e.stopPropagation();
                   setConfirmandoCancelacion(false);
+                  if(setMotivoFin) setMotivoFin('');
                 }}
                 className={`flex-1 py-3 rounded-xl font-bold text-xs cursor-pointer hover:bg-gray-500 ${darkMode ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-600'}`}
               >
@@ -726,6 +907,22 @@ useEffect(() => {
             <p className={`text-sm mb-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               ¿Estás seguro de finalizar este folio? Esta acción es irreversible.
             </p>
+
+            <div className="mb-4">
+              <label  htmlFor='motivo' className={`block text-xs font-semibold mb-1.5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                  Motivo de la Finalización
+                </label>
+                <textarea
+                  rows={3}
+                  value={motivoFin}
+                  onChange={(e) => setMotivoFin(e.target.value)}
+                  placeholder="Escribe aqui la razon..."
+                  className={`w-full text-sm p-3 rounded-xl border resize-none focus:outline-none focus:ring-2 focus:ring-red-500 transition-all ${
+                    darkMode 
+                      ? 'bg-[#0f172a] text-white border-gray-600 placeholder-gray-500 focus:border-red-500' 
+                      : 'bg-gray-50 text-gray-800 border-gray-200 placeholder-gray-400 focus:border-red-500'}`}
+              />
+            </div>
 
             <div className="flex gap-3">
               <button 
@@ -873,11 +1070,14 @@ useEffect(() => {
                   <Clock className="w-4 h-4" /> Tiempos del Servicio
                 </h3>
                 <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-4 gap-4">
+                  <TimeInput label="Salida Base" value={salidaBase} onChange={setSalidaBase} onClick={() => establecerHoraActual(setSalidaBase)} darkMode={darkMode} showClear={true}/>
                   <TimeInput label="Origen" value={llegadaOrigen} onChange={setLlegadaOrigen} onClick={() => establecerHoraActual(setLlegadaOrigen)} darkMode={darkMode} showClear={true}/>
                   <TimeInput label="Inicio" value={inicioTraslado} onChange={setInicioTraslado} onClick={() => establecerHoraActual(setInicioTraslado)} darkMode={darkMode} showClear={true}/>
                   <TimeInput label="Destino" value={llegadaDestino} onChange={setLlegadaDestino} onClick={() => establecerHoraActual(setLlegadaDestino)} darkMode={darkMode} showClear={true}/>
+                  <TimeInput label="Regrso Origen" value={regreso} onChange={setRegreso} onClick={() => establecerHoraActual(setRegreso)} darkMode={darkMode} showClear={true}/>
+                  <TimeInput label="Llegada Base Reg." value={llegadaRegreso} onChange={setLlegadaRegreso} onClick={() => establecerHoraActual(setLlegadaRegreso)} darkMode={darkMode} showClear={true}/>
+                  <TimeInput label="Base" value={llegadaBase || ""} onChange={setLlegadaBase} onClick={() => establecerHoraActual(setLlegadaBase)} darkMode={darkMode} showClear={true}/>
                   <TimeInput label="Fin" value={finServicio} onChange={setFinServicio} onClick={() => establecerHoraActual(setFinServicio)} darkMode={darkMode} showClear={true}/>
-                    <TimeInput label="Base" value={llegadaBase || ""} onChange={setLlegadaBase} onClick={() => establecerHoraActual(setLlegadaBase)} darkMode={darkMode} showClear={false}/>
                 </div>
               </section>
 
@@ -905,7 +1105,8 @@ useEffect(() => {
                 Guardar cambios
               </button>
               <button 
-                onClick={() => setIsModifying(false)}
+                onClick={() => {
+                  setIsModifying(false)}}
                 className={`w-full sm:w-auto order-2 sm:order-1 px-8 py-3.5 rounded-xl text-sm font-bold border transition-colors cursor-pointer ${
                   darkMode ? 'border-gray-700 text-gray-400 hover:bg-gray-800' : 'border-gray-200 text-gray-500 hover:bg-white'
                 }`}
@@ -923,7 +1124,7 @@ useEffect(() => {
 const TimeInput = ({ label, value, onChange, onClick, darkMode, showClear }) => (
   <div className="flex flex-col gap-1.5 w-full">
     <div className="flex justify-between items-center">
-      <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">{label}</label>
+      <label className={`text-[9px] font-bold uppercase tracking-widest ${darkMode ? 'text-white' : 'text-gray-900'}`} >{label}</label>
       {/* Solo muestra el botón si showClear es true y hay un valor */}
       {showClear && value && (
         <button 
@@ -965,7 +1166,7 @@ const TimeInput = ({ label, value, onChange, onClick, darkMode, showClear }) => 
 
 const HeaderItem = ({ label, value, darkMode }) => (
   <div className="flex flex-col min-w-0">
-    <span className="text-[10px] font-bold uppercase text-gray-500 tracking-wider mb-0.5">{label}</span>
+    <span className={`text-[10px] font-bold uppercase tracking-wider mb-0.5 ${darkMode ? 'text-gray-100' : 'text-gray-500'}`}>{label}</span>
     <span className={`text-[11px] sm:text-xs font-semibold leading-tight truncate ${darkMode ? 'text-gray-100' : 'text-gray-900'}`}>{value}</span>
   </div>
 );

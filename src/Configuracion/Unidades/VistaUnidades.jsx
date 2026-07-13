@@ -9,9 +9,10 @@ import {
   KeyRound,  ToggleRight,  ToggleLeft, SquarePen  
 } from 'lucide-react';
 import KPIUnidades from '../../components/KPIUnidades';
-import { getUnidades, cambiarEstadoUnidades } from '../../services/unidadesService';
+import { getUnidades, cambiarEstadoUnidades, getUnidadById} from '../../services/unidadesService';
 import AgregarUnidad from './AgreUnidad';
 import EditarUnidad from './EditarUnidad';
+import Sidebar from '../../components/Sidebar';
 
 
 
@@ -69,6 +70,9 @@ const NavItem = ({ icon: Icon, label, color, darkMode, onClick }) => {
 
 const VistaUnidades = () => {
   const navigate = useNavigate();
+
+  const API_URL = `http://${window.location.hostname}:3001`
+  
   
   // 2. Definir estados faltantes
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -168,6 +172,30 @@ const VistaUnidades = () => {
         }
     };
 
+    const abrirEditarUnidad = async (id) => {
+
+        try{
+
+            const data = await getUnidadById(id);
+
+            if (data.success) {
+
+                setUnidadEditar(data.unidad);
+                setEditar(true);
+
+            } else {
+
+                alert(data.message);
+            }
+
+        } catch (error) {
+            console.error(error);
+            alert('Error obtenirndo datos de la unidad')
+        }
+        
+        
+    };
+
   // Efecto para el reloj
   useEffect(() => {
 
@@ -193,65 +221,11 @@ const VistaUnidades = () => {
   return (
     <div className={`flex min-h-screen transition-colors duration-500 ${darkMode ? 'bg-[#050a18] text-white' : 'bg-white text-gray-900'}`}>
       
-        {sidebarOpen && (
-            <div className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm"
-            onClick={() => setSidebarOpen(false)}/>
-        )}
-
-        {/* SIDEBAR - Responsivo: Se oculta en móvil, se muestra en PC (lg) */}
-        <aside className={`w-56 sm:w-64 fixed h-full shadow-xl border-r z-50 transition-transform duration-300 flex flex-col
-            ${darkMode ? 'bg-[#0b1120] border-gray-800' : 'bg-white border-gray-100'}
-            ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}> 
-
-            <div className="p-4 sm:p-6 pb-2">
-            <div className="flex items-center justify-between mb-3 sm:mb-4">
-                <h1 className={`text-lg sm:text-xl font-bold tracking-tight ${darkMode ? 'text-white' : 'text-gray-900'}`}>CECOM OS</h1>
-                <button onClick={() => setSidebarOpen(false)} className='lg:hidden p-2 text-gray-500'>
-                <X className="w-5 h-5 sm:w-6 h-6" />
-                </button>
-            </div>
-            </div>
-
-            <nav className="flex-1 overflow-y-auto px-4 sm:px-6 py-2 space-y-1">
-            <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mb-2">Principal</p>
-            <button className={`flex items-center gap-3 w-full p-2 sm:p-2.5 rounded-lg sm:rounded-xl transition-all duration-300 group cursor-pointer
-                ${darkMode ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:bg-gray-50'}`}
-                onClick={() => handleNavigation('/dashboard')}>
-                <ChartNoAxesCombined className="w-4 h-4 sm:w-5 h-5 shrink-0" color="#00D6C1" />
-                <span className="text-xs sm:text-sm truncate">Panel de Control</span>
-            </button>
-            
-            <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mt-4 mb-2">Operación</p>
-            <NavItem icon={Hospital} label="IMSS" color="#4CAE6B" darkMode={darkMode} onClick={() => handleNavigation('/folios-imss')} />
-            <NavItem icon={CircleDollarSign} label="Privados" color="#EFB810" darkMode={darkMode} onClick={() => handleNavigation('/privados')} />
-            <NavItem icon={Building} label="Aseguradoras" color="#C678ED" darkMode={darkMode} onClick={() => handleNavigation('/aseguradoras')} />
-            <NavItem icon={TicketCheck} label="Eventos" color="#1B70C5" darkMode={darkMode} onClick={() => handleNavigation('/eventos')} />
-
-            <p className="text-[9px] sm:text-[10px] uppercase tracking-widest font-bold opacity-60 mt-4 mb-2">Gestión</p>
-            <NavItem icon={Ambulance} label="Unidades" color="#DB0000" darkMode={darkMode} onClick={() => handleNavigation('/asignacion')} />
-            <NavItem icon={HeartHandshake} label="Apoyos" color="#F25FF2" darkMode={darkMode} onClick={() => handleNavigation('/apoyos')} />
-            <NavItem icon={AlertTriangle} label="Incidencias" color="#f23c4d" darkMode={darkMode} onClick={() => handleNavigation('/incidencias')} />
-            <NavItem icon={Clipboard} label="Novedades" color="#A67030" darkMode={darkMode} onClick={() => handleNavigation('/novedades')} />
-            <NavItem icon={Settings} label="Config" color="#8F85BC" darkMode={darkMode} onClick={() => handleNavigation('/configuracion')} />
-            </nav>
-
-            {/* 3. PIE DE PÁGINA: Fijo abajo */}
-            <div className={`p-3 sm:p-4 border-t ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
-            <div className={`flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 sm:py-3 mb-2 rounded-lg sm:rounded-xl border ${
-                darkMode ? 'bg-gray-900/50 border-gray-800' : 'bg-gray-100 border-gray-200'
-            }`}>
-                <Clock className="w-3 h-3 sm:w-4 h-4 text-blue-500 shrink-0" />
-                <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-mono font-bold leading-none truncate">{hora}</p>
-                <p className="text-[8px] sm:text-[9px] opacity-70 uppercase mt-0.5 truncate">{fecha}</p>
-                </div>
-            </div>
-            <button onClick={() => window.location.href = '/'} className="flex items-center gap-2 sm:gap-3 w-full p-2 sm:p-2.5 rounded-lg sm:rounded-xl text-gray-500 hover:text-[#EC6F7C] hover:bg-[#EC6F7C]/10 transition-all cursor-pointer">
-                <LogOut className="w-3 h-3 sm:w-4 h-4 shrink-0" /> 
-                <span className="text-xs sm:text-sm font-medium truncate">Cerrar Sesión</span>
-            </button>
-            </div>
-        </aside>
+        <Sidebar
+            darkMode={darkMode}
+            sidebarOpen={sidebarOpen}
+            setSidebarOpen={setSidebarOpen}
+        />
 
         <main className="flex-1 flex flex-col min-w-0 lg:ml-56 sm:lg:ml-64 w-full">
             <header className={`sticky top-0 z-20 flex justify-between items-center p-3 sm:p-4 md:p-6 transition-colors duration-500 border-b ${
@@ -263,7 +237,7 @@ const VistaUnidades = () => {
                 </button>
                 <div className="min-w-0">
                 <h2 className={`text-lg sm:text-2xl md:text-3xl font-bold ${darkMode ? 'text-white' : 'text-gray-950'}`}>Configuración de Unidades</h2>
-                <p className={`text-xs sm:text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Gestión de unidades del sistema</p>
+                <p className={`text-xs sm:text-sm ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Gestión de unidades del sistema</p>
                 </div>  
             </div>
 
@@ -284,7 +258,7 @@ const VistaUnidades = () => {
                         className={`px-6 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer  ${darkMode
                             ? 'text-white bg-blue-900 hover:bg-blue-800' : 'text-white bg-slate-700 hover:bg-slate-500'}`}
                     >
-                        Agregar +
+                        Agregar unidad +
                     </button>
                 
 
@@ -294,24 +268,19 @@ const VistaUnidades = () => {
                     <table className="w-full text-left border-collapse min-w-[600px]"> 
                         <thead>
                         <tr className="text-gray-500 text-[9px] sm:text-[10px] uppercase tracking-widest border-b border-gray-800">
-                            <th className="pb-3 sm:pb-4 font-bold px-2">ID</th>
-                            <th className="pb-3 sm:pb-4 font-bold px-2">Clave</th>
-                            <th className="pb-3 sm:pb-4 font-bold px-2">Tipo</th>
-                            <th className="pb-3 sm:pb-4 font-bold px-2">Estatus</th>
-                            <th className="pb-3 sm:pb-4 font-bold px-2">Marca</th>
-                            <th className="pb-3 sm:pb-4 font-bold px-2">Serie</th>
-                            <th className="pb-3 sm:pb-4 font-bold px-2">Placas</th>
-                            <th className="pb-3 sm:pb-4 font-bold text-right px-2">Acciones</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Unidad</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Tipo</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Marca</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Modelo</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Placas</th>
+                            <th className={`pb-3 sm:pb-4 font-bold text-center px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Foto</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Estatus</th>
+                            <th className={`pb-3 sm:pb-4 font-bold text-right px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Acciones</th>
                         </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-800/50">
                             {unidades.length > 0 ? unidades.map((unidad, index) => (
                                 <tr key={unidad.id_unidad} className="group hover:bg-gray-800/30 transition-colors">
-    
-                                    {/* ID_unidad */}
-                                    <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                    {unidad.id_unidad}
-                                    </td>
     
                                     {/* Clave de la unidad */}
                                     <td className={`py-2 sm:py-4 px-2 font-bold text-[10px] sm:text-xs ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
@@ -322,7 +291,45 @@ const VistaUnidades = () => {
                                     <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                                     {unidad.tipo_unidad}
                                     </td>
+
+                                    {/* Marca de la unidad */}
+                                    <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                                        {unidad.marca}
+                                    </td>
     
+                                    {/* Numero de Serie */}
+                                    <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                                        {unidad.modelo}
+                                    </td>
+                                    
+                                    {/* Placa */}
+                                    <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                                        {unidad.placas}
+                                    </td>
+
+                                    {/* Foto frente */}
+                                    <td className="py-2 px-2">
+                                        <div className="flex items-center justify-center">
+                                            {unidad.foto_frente ? (
+                                                <img 
+                                                    src={`${API_URL}/${unidad.foto_frente}`} 
+                                                    alt={`Foto de ${unidad.clave_unidad}`}
+                                                    className="w-14 h-14 rounded-2xl object-cover border border-gray-700 shadow-sm"
+                                                    onError={(e) => {
+                                                        
+                                                        e.target.style.display = 'none';
+                                                    }}
+                                                />
+                                            ) : (
+                                                
+                                                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center border text-xs font-bold uppercase
+                                                    ${darkMode ? 'bg-gray-800 border-gray-700 text-gray-400' : 'bg-gray-100 border-gray-300 text-gray-500'}`}>
+                                                    {unidad.clave_unidad ? unidad.clave_unidad.slice(0, 4) : 'U'}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </td>
+
                                     {/* Estado de la unidad */}
                                     <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                                         <button
@@ -357,28 +364,10 @@ const VistaUnidades = () => {
                                             )}
                                         </button>
                                     </td>
-
-                                    {/* Marca de la unidad */}
-                                    <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                        {unidad.marca}
-                                    </td>
-    
-                                    {/* Numero de Serie */}
-                                    <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                        {unidad.numero_serie}
-                                    </td>
-                                    
-                                    {/* Placa */}
-                                    <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                        {unidad.placa}
-                                    </td>
     
                                     <td className="py-2 sm:py-4 px-2 text-right whitespace-nowrap space-x-1">
                                         <button 
-                                            onClick={() => {
-                                                setUnidadEditar(unidad);
-                                                setEditar(true);
-                                            }}
+                                            onClick={() => abrirEditarUnidad(unidad.id_unidad)}
                                             title='Editar'
                                             className={`p-1 sm:p-1.5 rounded-lg cursor-pointer transition-colors inline-block 
                                                 ${darkMode 
@@ -396,7 +385,7 @@ const VistaUnidades = () => {
                             )) : (
                                 <tr>
                                 <td colSpan="7" className="py-8 text-center text-gray-500 italic text-xs sm:text-sm">
-                                    No se encontraron usuarios
+                                    No se encontraron unidades
                                 </td>
                                 </tr>
                             )}

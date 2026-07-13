@@ -42,11 +42,8 @@ const EditarUnidad = ({ isOpen, onClose, darkMode, unidadEditar, recargarUnidad 
         numero_serie: '',
         verificacion: '',
         tarjeta_circulacion: '',
-        observaciones: '',
-        aseguradora: '',
         poliza: '', 
-        vigencia_poliza: '',
-        numero_aseguradora: '' 
+        vigencia_poliza: ''
     });
 
     const UploadImagen = (e, tipo) => {
@@ -148,7 +145,7 @@ const EditarUnidad = ({ isOpen, onClose, darkMode, unidadEditar, recargarUnidad 
 
                 await recargarUnidad();
 
-                alert('Unidad registrada');
+                alert('Unidad actualizada');
 
                 onClose();
 
@@ -161,7 +158,7 @@ const EditarUnidad = ({ isOpen, onClose, darkMode, unidadEditar, recargarUnidad 
 
             console.error(error);
 
-            alert('Error guardando unidad')
+            alert('Error actualizando unidad')
         }
     };
 
@@ -171,20 +168,17 @@ const EditarUnidad = ({ isOpen, onClose, darkMode, unidadEditar, recargarUnidad 
 
             setFormData({
                 clave_unidad: unidadEditar.clave_unidad || '',
-                placa: unidadEditar.placa || '',
+                placa: unidadEditar.placas || '',
                 tipo_unidad: unidadEditar.tipo_unidad || '',
                 marca: unidadEditar.marca || '',
                 modelo: unidadEditar.modelo || '',
                 numero_serie: unidadEditar.numero_serie || '',
                 verificacion: unidadEditar.verificacion || '',
                 tarjeta_circulacion: unidadEditar.tarjeta_circulacion || '',
-                observaciones: unidadEditar.observaciones || '',
-                aseguradora: unidadEditar.aseguradora || '',
                 poliza: unidadEditar.poliza || '',
                 vigencia_poliza: unidadEditar.vigencia_poliza
                     ? unidadEditar.vigencia_poliza.split('T')[0]
-                    : '',
-                numero_aseguradora: unidadEditar.numero_aseguradora || ''
+                    : ''
             });
 
             setFotos({
@@ -244,7 +238,7 @@ const EditarUnidad = ({ isOpen, onClose, darkMode, unidadEditar, recargarUnidad 
 
                         {/* Columna Izquierda */}
                         <div className="space-y-6">
-
+                        
                             <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
                                 ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
                             }`}> 
@@ -340,78 +334,6 @@ const EditarUnidad = ({ isOpen, onClose, darkMode, unidadEditar, recargarUnidad 
                             <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
                                 ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
                             }`}>
-
-                                <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                                    <Clipboard className="w-4 h-4 text-taupe-400"/> Documentos
-                                </h3>
-
-                                <div className="space-y-4">
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div>
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Verificación</label>
-                                            <input 
-                                                type="text"
-                                                name="verificacion"
-                                                value={formData.verificacion}
-                                                onChange={handleChange}
-                                                placeholder="Ej. VERIFICADO, NO" 
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Tarjeta de Circulación</label>
-                                            <input 
-                                                type="text" 
-                                                name="tarjeta_circulacion"
-                                                value={formData.tarjeta_circulacion}
-                                                onChange={handleChange}
-                                                placeholder="Ej. 154231" 
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
-                                ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
-                            }`}>
-                                
-                                <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                                    <FileSearchCorner className="w-4 h-4 text-blue-500"/> Observaciones
-                                </h3>
-
-                                <div className="space-y-4">
-
-                                    <div className="grid gap-4">
-                                        <div>
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Notas</label>
-                                            <textarea 
-                                                type="text" 
-                                                name="observaciones"
-                                                value={formData.observaciones}
-                                                onChange={handleChange}
-                                                placeholder="Ej. Odometro, detalles, etc." 
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                        </div>
-
-                        {/* Columna Derecha */}
-                        <div className="space-y-8">
-
-                            <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
-                                ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
-                            }`}>
                                 
                                 <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
                                     <ShieldHalf className="w-4 h-4 text-blue-500"/> Seguro
@@ -420,18 +342,6 @@ const EditarUnidad = ({ isOpen, onClose, darkMode, unidadEditar, recargarUnidad 
                                 <div className="space-y-4">
 
                                     <div className="grid grid-cols-2 gap-4">
-                                        <div>
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Aseguradora</label>
-                                            <input 
-                                                type="text" 
-                                                name="aseguradora"
-                                                value={formData.aseguradora}
-                                                onChange={handleChange}
-                                                placeholder="Ej. INBURSA." 
-                                                className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
-                                            />
-                                        </div>
 
                                         <div>
                                             <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Póliza</label>
@@ -454,18 +364,68 @@ const EditarUnidad = ({ isOpen, onClose, darkMode, unidadEditar, recargarUnidad 
                                                 value={formData.vigencia_poliza}
                                                 onChange={handleChange}
                                                 className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
-                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
+                                                    ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}
+                                                    
+                                                    [&::-webkit-calendar-picker-indicator]:relative
+                                                    ${darkMode ? '[&::-webkit-calendar-picker-indicator]:invert' : ''}    
+                                                `} 
                                             />
                                         </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
-                                        <div>
-                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Tel. Asegradora</label>
+                        {/* Columna Derecha */}
+                        <div className="space-y-8">
+                        
+                            <div className={`rounded-2xl border p-5 shadow-sm ${darkMode
+                                ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-300'
+                            }`}>
+
+                                <h3 className={`text-sm font-bold mb-4 flex items-center gap-2 ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
+                                    <Clipboard className="w-4 h-4 text-taupe-400"/> Documentos
+                                </h3>
+
+                                <div className="space-y-4">
+
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="flex flex-col gap-4">
+                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Verificación</label>
+                                            
+                                            <div className="flex flex-row gap-4 items-center">
+                                                <label className={`tracking-wider ml-1 flex items-center gap-1.5 cursor-pointer ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                                    <input
+                                                        type="radio"
+                                                        name="verificacion"
+                                                        value="true"
+                                                        checked={formData.verificacion === true}
+                                                        onChange={handleChange}
+                                                    />                                                   
+                                                    SI
+                                                </label>
+
+                                                <label className={`tracking-wider ml-1 flex items-center gap-1.5 cursor-pointer ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
+                                                    <input
+                                                        type="radio"
+                                                        name="verificacion"
+                                                        value="false"
+                                                        checked={formData.verificacion === false}
+                                                        onChange={handleChange}
+                                                    />                                                   
+                                                    NO
+                                                </label>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-col gap-2">
+                                            <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>Tarjeta de Circulación</label>
                                             <input 
                                                 type="text" 
-                                                name="numero_aseguradora"
-                                                value={formData.numero_aseguradora}
+                                                name="tarjeta_circulacion"
+                                                value={formData.tarjeta_circulacion}
                                                 onChange={handleChange}
-                                                placeholder="Ej. 555-127-4578" 
+                                                placeholder="Ej. 154231" 
                                                 className={`w-full p-1.5 rounded-xl border bg-transparent outline-none mt-1 
                                                     ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} 
                                             />

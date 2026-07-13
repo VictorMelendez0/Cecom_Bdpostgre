@@ -1,13 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { X, User, Lock, Briefcase, Dot, AlertTriangle, EyeOff, Eye, Camera, Upload, MapPinned, LayoutList } from 'lucide-react';
 import { crearUsuario } from '../../services/usuariosService';
+import { obtenerRolesSistema, ObtenerRolesOp } from '../../services/rolSistemaService';
 
-const Rol_Sistema = [
-  "SUPER-ADMIN",
-  "ADMIN",
-  "MONITOREO",
-  "RADIO-OPERADOR"
-];
 
 const ClavesAdmin = [
   "ARES",
@@ -17,42 +12,48 @@ const ClavesAdmin = [
 ];
 
 
-const Roles = [
-    'OPERADOR',
-    'PARAMEDICO',
-    'MEDICO',
-    'APOYO',
-    'ADMINISTRATIVO',
-    'INSTRUCTOR',
-    'ENFERMERA',
-    'RADIOOPERADOR'
-];
+const initialFormData = {
+  nombre: '',
+  usuario: '',
+  telefono: '',
+  correo_personal: '',
+  contacto_emergencia: '',
+  password: '',
+  rol_sistema: '',
+  clave_operativa: '',
+  foto_perfil: {
+    file: null,
+    preview: null,
+    url: null
+  },
+  roles_asociados: [],
+  estado_residencia: '',
+  municipio: '',
+  codigo_postal: '',
+  colonia: '',
+  calle: '',
+};
 
 const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
 
   const handleCheckboxChange = (e) => {
-      const { value, checked } = e.target;
+
+      const idRol = Number(e.target.value);
+      const checked = e.target.checked;
       
-      // Obtenemos los roles actuales como un array limpio de espacios
-      let rolesActuales = formData.roles_asociados 
-          ? formData.roles_asociados.split(',').map(r => r.trim()).filter(Boolean) 
+      setFormData(prev => {
+
+        const rolesActuales = Array.isArray(prev.roles_asociados)
+          ? prev.roles_asociados
           : [];
-
-      if (checked) {
-          // Si el usuario marcó la casilla, añadimos el rol si no existía ya
-          if (!rolesActuales.includes(value)) {
-              rolesActuales.push(value);
-          }
-      } else {
-          // Si el usuario desmarcó la casilla, removemos ese rol del grupo
-          rolesActuales = rolesActuales.filter(rol => rol !== value);
-      }
-
-      // Volvemos a guardar en el estado uniendo los elementos por comas
-      setFormData(prev => ({
-          ...prev,
-          roles_asociados: rolesActuales.join(',')
-      }));
+        
+        return {
+        ...prev,
+        roles_asociados: checked
+          ? [...rolesActuales, idRol]
+          : rolesActuales.filter(id => id !== idRol)
+        };
+      });
   };
   
   const [cargando, setCargando] = useState(false);
@@ -61,29 +62,24 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
   const [estados, setEstados] = useState([]);
   const [municipios, setMunicipios] = useState([]);
   const [colonias, setColonias] = useState([]);
+  const [rolesSistema, setRolesSistema] = useState([]);
+  const [rolesOp, setRolesOp] = useState([]);
   const [cargandoCP, setCargandoCP] = useState(false);
 
-  const [formData, setFormData] = useState({
-    nombre: '',
-    usuario: '',
-    telefono: '',
-    correo_personal: '',
-    contacto_emergencia: '',
-    password: '',
-    rol_sistema: '',
-    clave_operativa: '',
-    foto_perfil: {
-      file: null,
-      preview: null,
-      url: null      
-    },
-    roles_asociados: '',
-    estado_residencia: '',  
-    municipio: '',        
-    codigo_postal: '',
-    colonia: '',
-    direccion: '',
-  });
+  const [formData, setFormData] = useState(initialFormData);
+
+  const cerrarYlimpiar = () => {
+    if (formData.foto_perfil?.preview) {
+      URL.revokeObjectURL(formData.foto_perfil.preview);
+    }
+
+    setFormData(initialFormData);
+    setError(false);
+    setMostrarPassword(false);
+    setMunicipios([]);
+    setColonias([]);
+    onClose();
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -118,36 +114,63 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
     }));
   };
 
+  const obtenerNombreClave = (nombre) => {
+    if (!nombre) return '';
+
+    const primerNombre = nombre.trim().split(' ')[0];
+
+    return primerNombre
+      .toUpperCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^A-Z0-9-]/g, '');
+  };
+
  
   const GuardarUsuario = async () => {
+
+    setCargando(true);
     
     try {
 
       const form = new FormData();
+
+      const estadoSeleccionado = estados.find(e => e.id === formData.estado_residencia)?.nombre || '';
+      const municipioSeleccionado = municipios.find(m =>  m.id === formData.municipio)?.nombre || '';
+
+      const direccionCompleta = [
+        formData.calle ? `Call. ${formData.calle}` : '',
+        formData.colonia ? `Col. ${formData.colonia}` : '',
+        formData.municipio ? `Mpio. ${municipioSeleccionado}` : '',
+        formData.estado_residencia ? `Edo. ${estadoSeleccionado}` : '',
+        formData.codigo_postal ? `C.P. ${formData.codigo_postal}` : ''
+      ].filter(Boolean).join(', ');
       
       Object.entries(formData).forEach(([key, value]) =>{
 
         if (key === 'foto_perfil') return;
+        if (key === 'roles_asociados') return;
+
+        if([
+            'estado_residencia',
+            'municipio',
+            'codigo_postal',
+            'colonia',
+            'calle'
+        ].includes(key)) return;
 
         if ( 
-          value !== null &&
-          value !== undefined &&
-          value !== ''
-        ) {
+          value !== null && value !== undefined && value !== '') {
           form.append(key, value);
         }
-
       });
 
-      form.append(
-        'creado_por_nombre',
-        localStorage.getItem('user_name')
-      );
+      form.append('roles_asociados', JSON.stringify(formData.roles_asociados));
 
-      form.append(
-        'creado_por_id',
-        localStorage.getItem('user_id')
-      );
+      if (direccionCompleta) {
+        form.append('direccion', direccionCompleta);
+      }
+
 
       if (formData.foto_perfil?.file) {
         form.append('foto', formData.foto_perfil.file)
@@ -171,6 +194,8 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
         error.message ||
         'Error al crear usuario'
       );
+    } finally {
+      setCargando(false);
     }
   };
 
@@ -284,6 +309,36 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
     }
   };
 
+  useEffect (() =>{
+
+    const cargarRolesSistema = async () =>{
+      
+      const data = await obtenerRolesSistema();
+
+      if (data.success) {
+        setRolesSistema(data.roles_sistema);
+      }
+    };
+
+    cargarRolesSistema();
+
+  }, []);
+
+  useEffect (() =>{
+
+    const cargarRolesOp = async () =>{
+      
+      const data = await ObtenerRolesOp();
+
+      if (data.success) {
+        setRolesOp(data.roles_op);
+      }
+    };
+
+    cargarRolesOp();
+
+  }, []);
+
   if (!isOpen) return null;
 
   return (
@@ -294,10 +349,11 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
         {/* Cabecera */}
         <div className={`px-8 py-4 border-b flex justify-between items-center shrink-0 
             ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
+
           <h2 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
             Registro Nuevo Usuario
           </h2>
-          <button onClick={onClose} className="p-2 hover:bg-gray-500/20 rounded-full cursor-pointer">
+          <button onClick={cerrarYlimpiar} className="p-2 hover:bg-gray-500/20 rounded-full cursor-pointer">
             <X className="w-5 h-5 text-gray-400" />
           </button>
         </div>
@@ -355,9 +411,11 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
                     </label>
                     <select name="estado_residencia" value={formData.estado_residencia} onChange={handleEstadoChange}
                       className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
-                      <option value="" disabled>Seleccione un estado</option>
+                      <option value="" disabled className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Seleccione un estado</option>
                       {estados.map(estado => (
-                        <option key={estado.id} value={estado.id}>{estado.nombre}</option>
+                        <option key={estado.id} value={estado.id} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                          {estado.nombre}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -369,9 +427,11 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
                     <select name="municipio" value={formData.municipio} onChange={handleMunicipioChange}
                       disabled={!formData.estado_residencia}
                       className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
-                      <option value="" disabled>Seleccione un municipio</option>
+                      <option value="" disabled className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Seleccione un municipio</option>
                       {municipios.map(m => (
-                        <option key={m.id} value={m.id}>{m.nombre}</option>
+                        <option key={m.id} value={m.id} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                          {m.nombre}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -393,9 +453,11 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
                     <select name="colonia" value={formData.colonia} onChange={handleChange}
                       disabled={colonias.length === 0}
                       className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
-                      <option value="" disabled>{colonias.length === 0 ? 'Primero ingrese un CP' : 'Seleccione una colonia'}</option>
+                      <option value="" disabled className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>{colonias.length === 0 ? 'Primero ingrese un CP' : 'Seleccione una colonia'}</option>
                       {colonias.map(col => (
-                        <option key={col.id} value={col.colonia}>{col.colonia} {col.tipo ? `(${col.tipo})` : ''}</option>
+                        <option key={col.id} value={col.colonia} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                          {col.colonia} {col.tipo ? `(${col.tipo})` : ''}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -404,7 +466,7 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
                     <label className={`text-[12px] font-bold tracking-wider ml-1 ${darkMode ? 'text-gray-200' : 'text-gray-500'}`}>
                       Calle y Número
                     </label>
-                    <input type="text" name="direccion" value={formData.direccion} onChange={handleChange}
+                    <input type="text" name="calle" value={formData.calle} onChange={handleChange}
                       placeholder="Ej. Av. Reforma #123"
                       className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`} />
                   </div>
@@ -481,15 +543,34 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
                   value={formData.rol_sistema || ''} 
                   onChange={(e) =>{ 
                     handleChange(e);
-                    const nuevoRol = e.target.value; 
+
+                    const nuevoRolId = e.target.value; 
+                  
+                    const rolEncontrado = rolesSistema.find(r => String(r.id_rolsistema) === String(nuevoRolId));
+                    const nombreRol = rolEncontrado ? rolEncontrado.nombre.toUpperCase() : "";
+
+                    let nuevaClave = "";
+                    const nombreLimpio = obtenerNombreClave(formData.nombre);
+
+                    if (nombreRol === "SUPER-ADMIN") {
+                      nuevaClave = "ACUARIO";
+                    } else if (nombreRol === "MONITOREO" || nombreRol === "OPERADOR") {
+                      nuevaClave = nombreLimpio ? `${nombreLimpio}-${nombreRol}` : "";
+                    } else if (nombreRol === "ADMIN") {
+                      nuevaClave = "";
+                    }
+
                     setFormData(prev  => ({
                       ...prev,
-                      clave_operativa: nuevoRol === "SUPER-ADMIN" ? "ACUARIO" : ""
+                      clave_operativa: nuevaClave
                     }));
                   }}
-                  className={`w-full p-1.5 rounded-lg border bg-transparent ${darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-400 text-gray-600'}`}>
-                  <option value="">Seleccionar...</option>
-                  {Rol_Sistema.map((Rol, index) => (<option key={index} value={Rol}>{Rol}</option>))}
+                  className={`w-full p-1.5 rounded-lg border bg-transparent ${darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'}`}>
+                  <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Seleccionar...</option>
+                  {rolesSistema.map((rol) => (
+                    <option key={rol.id_rolsistema} value={rol.id_rolsistema} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                    {rol.nombre}
+                  </option>))}
                 </select>
 
                 <div>
@@ -497,34 +578,99 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
                     Clave Operativa
                   </label>
                   
-                  {formData.rol_sistema === "SUPER-ADMIN" ? (
-                    <input 
-                      type='text'
-                      name='clave_operativa'
-                      value={formData.clave_operativa || "ACUARIO"}
-                      readOnly
-                      className={`w-full p-1.5 rounded-lg border bg-transparent mt-1 cursosr-not-allowed opacity-70
-                        ${darkMode ? 'border-gray-700 text-gray-400 bg-gray-800/30' : 'border-gray-300 text-gray-500 bg-gray-100'}`}
-                    />
-                  ) : formData.rol_sistema === "ADMIN" ? ( 
-                    <select name="clave_operativa" value={formData.clave_operativa || ''} onChange={handleChange}
-                    className={`w-full p-1.5 rounded-lg border bg-transparent ${darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-400 text-gray-600'}`}>
-                    <option value="">Seleccionar...</option>
-                    {ClavesAdmin.map((Rol, index) => (<option key={index} value={Rol}>{Rol}</option>))}
-                    </select> 
-                  ) : (
-                    <input 
-                      type='text'
-                      name="clave_operativa"
-                      value={formData.clave_operativa || ''}
-                      onChange={handleChange}
-                      disabled={!formData.rol_sistema}
-                      placeholder={formData.rol_sistema ? "Escribe la clave operativa" : "Selecciona primero un rol"}
-                      className={`w-full p-1.5 rounded-lg border bg-transparent mt-1 outline-none
-                        ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'} 
-                        ${!formData.rol && 'opacity-70'}`}
-                    />
-                  )}
+                  {(() => {
+
+                    const rolEncontrado = rolesSistema.find(r => String(r.id_rolsistema) === String(formData.rol_sistema));
+                    const nombreRol = rolEncontrado ? rolEncontrado.nombre.toUpperCase() : "";
+
+                    if (nombreRol === "SUPER-ADMIN"){
+                      return (
+                        <input
+                        type='text'
+                        name='clave_operativa'
+                        value={formData.clave_operativa}  
+                        readOnly
+                        className={`w-full p-1.5 rounded-lg border bg-transparent mt-1 cursor-not-allowed opacity-70
+                          ${darkMode ? 'border-gray-700 text-gray-400 bg-gray-800/30' : 'border-gray-300 text-gray-500 bg-gray-100'}`}
+                        />
+                      );
+                    }
+
+                    if (nombreRol === "ADMIN") {
+                      
+                      const esClaveCompuesta =formData.clave_operativa.includes('-');
+
+                      if (esClaveCompuesta) {
+                        return (
+                          <div className="relative mt-1">
+                            <input
+                              type="text"
+                              name="clave_operativa"
+                              value={formData.clave_operativa || ''}
+                              onChange={handleChange}
+                              className={`w-full p-1.5 rounded-lg border bg-transparent mt-1
+                                ${darkMode ? 'border-gray-700 text-white bg-gray-800/20' : 'border-gray-300 text-gray-700 bg-gray-50'}`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setFormData(prev => ({ ...prev, clave_operativa: '' }))}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] uppercase font-bold tracking-wider px-2 py-1 bg-gray-500/20 hover:bg-gray-500/40 rounded-md transition-colors cursor-pointer text-gray-400"
+                            >
+                              Cambiar
+                            </button>
+                          </div>
+                        )
+                      }
+
+                      return (
+                        <select
+                          name="clave_operativa"
+                          value={formData.clave_operativa || ''}
+                          onChange={(e) =>{
+                            const seleccion = e.target.value;
+                            let clavefinal = seleccion;
+
+                            if (seleccion === "ADMIN") {
+                              const nombreLimpio = obtenerNombreClave(formData.nombre);
+                              clavefinal = nombreLimpio ? `${nombreLimpio}-ADMIN` : "ADMIN";
+                            }
+                            setFormData(prev => ({ ...prev, clave_operativa: clavefinal}));
+                          }}
+                          className={`w-full p-1.5 rounded-lg border bg-transparent mt-1 
+                            ${darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-400 text-gray-600'}`}
+                        >
+                          <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Seleccionar clave de Admin...</option>
+                          {ClavesAdmin.map((Rol, index) =>(
+                            <option key={index} value={Rol} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>{Rol}</option>
+                          ))}
+                        </select>
+                      );
+                    }
+
+                    if (nombreRol === "MONITOREO" || nombreRol === "OPERADOR") {
+                      return (
+                        <input
+                          type='text'
+                          name='clave_operativa'
+                          value={formData.clave_operativa || ''}  
+                          onChange={handleChange}
+                          placeholder="Se generará automáticamente"
+                          className={`w-full p-1.5 rounded-lg border bg-transparent mt-1
+                            ${darkMode ? 'border-gray-700 text-white bg-gray-800/20' : 'border-gray-300 text-gray-700 bg-gray-50'}`}
+                        />
+                      );
+                    }
+
+                    return ( 
+                      <input
+                        type='text'
+                        disabled
+                        placeholder="Seleccionar primero un rol de sistema"
+                        className={`w-full p-1.5 rounded-lg border bg-transparent mt-1 opacity-50 cursor-not-allowed ${darkMode ? 'border-gray-700' : 'border-gray-400'}`}
+                      />
+                    );
+
+                  })()}
                 </div>                
               </div>
               
@@ -543,14 +689,15 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
                             <div className={`mt-1 p-3 rounded-xl border grid grid-cols-2 gap-2 max-h-40 overflow-y-auto
                                 ${darkMode ? 'border-gray-700 bg-gray-900/50 text-white' : 'border-gray-400 bg-white text-gray-800'}`}
                             >
-                                {Roles.map((rol) => {
-                                    // Convertimos el string de roles_asociados en un array para saber si este rol específico está seleccionado
-                                    const rAsociados = formData.roles_asociados ? formData.roles_asociados.split(',').map(r => r.trim()) : [];
-                                    const isChecked = rAsociados.includes(rol);
+                                {rolesOp.map((rol) => {
+
+                                    const idRol = Number(rol.id_rol)
+
+                                    const isChecked = formData.roles_asociados.includes(idRol);
 
                                     return (
                                         <label 
-                                            key={rol} 
+                                            key={idRol} 
                                             className={`flex items-center space-x-2 text-xs font-semibold p-1.5 rounded-lg cursor-pointer transition-colors
                                                 ${isChecked 
                                                     ? (darkMode ? 'bg-blue-600/20 text-blue-400' : 'bg-blue-50 text-blue-600') 
@@ -559,12 +706,16 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
                                         >
                                             <input
                                                 type="checkbox"
-                                                value={rol}
+                                                value={idRol}
                                                 checked={isChecked}
-                                                onChange={handleCheckboxChange} 
+                                                onChange={(e) =>{
+                                                  handleCheckboxChange(e);
+                                                  console.log("ID del checkbox clickeado:", idRol, rol.nombre);
+                                                  
+                                                }}
                                                 className="rounded border-gray-400 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
                                             />
-                                            <span>{rol}</span>
+                                            <span>{rol.nombre}</span>
                                         </label>
                                     );
                                 })}
@@ -582,9 +733,16 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
 
         {/* Footer */}
         <div className={`px-8 py-4 border-t flex justify-end gap-3 shrink-0 ${darkMode ? 'bg-[#111827] border-gray-800' : 'bg-gray-50 border-gray-200'}`}>
-          <button onClick={onClose} className={`px-4 py-2 text-sm font-medium cursor-pointer ${darkMode ? 'text-gray-200 hover:text-gray-500' : 'text-gray-900 hover:text-gray-400'}`}>Cancelar</button>
+          <button onClick={cerrarYlimpiar} className={`px-4 py-2 text-sm font-medium cursor-pointer ${darkMode ? 'text-gray-200 hover:text-gray-500' : 'text-gray-900 hover:text-gray-400'}`}>Cancelar</button>
           <button onClick={GuardarUsuario} disabled={cargando}
-            className={`px-6 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer ${darkMode ? 'text-white bg-blue-900 hover:bg-blue-800' : 'text-white bg-slate-700 hover:bg-slate-500'}`}>
+            className={`px-6 py-2 rounded-xl text-sm font-semibold transition-all duration-200 cursor-pointer 
+            ${cargando
+              ? 'bg-slate-400 text-gray-200 cursor-not-allowed'              
+              : darkMode 
+                ? 'text-white bg-blue-900 hover:bg-blue-800' 
+                : 'text-white bg-slate-700 hover:bg-slate-500'
+            }`}
+          >
             {cargando ? 'Guardando...' : 'Guardar'}
           </button>
         </div>

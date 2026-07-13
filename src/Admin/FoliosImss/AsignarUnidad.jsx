@@ -173,11 +173,28 @@ const AsignarUnidad = ({ isOpen, onClose, servicio, darkMode, onSave, listaAsign
                 <label className={labelClass}><Ambulance className={iconClass} /> Unidad</label>
                 <select className={`${inputClass} cursor-pointer`} onChange={handleUnidadChange} value={unidadSeleccionada?.unidad_clave || ""}>
                     <option value="">Seleccionar unidad</option>
-                    {listaAsignaciones.map((asig, index) => (
-                        <option key={index} value={asig.unidad_clave} disabled={asig.estatus_asignacion !== 'ACTIVA'}>
-                          {asig.unidad_clave} {asig.estatus_asignacion}
+                    
+                    {listaAsignaciones.map((asig, index) => {
+                      
+                      const Disponible = asig.estatus_asignacion === 'ACTIVA';
+
+                      const textoEstatus = Disponible ? 'Disponible' : 'Ocupada';
+
+                      const colorTexto = Disponible
+                        ? (darkMode ? 'text-emerald-600 font-medium' : 'text-emerald-700')
+                        : (darkMode ? 'text-rose-600 opacity-70' : 'text-rose-700 opacity-70')
+
+                      return (
+                        <option
+                          key={index}
+                          value={asig.unidad_clave}
+                          disabled={!Disponible}
+                          className={`${colorTexto}`}
+                        >
+                            {asig.unidad_clave} - {textoEstatus}
                         </option>
-                    ))}
+                      )
+                    })}
                 </select>
               </div>
               <div>

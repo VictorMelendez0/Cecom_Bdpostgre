@@ -16,6 +16,16 @@ const CardSeguimiento = ({ servicio, onPress, darkMode }) => {
       texto: darkMode ? 'text-yellow-400' : 'text-yellow-700',
       fondo: darkMode ? 'bg-yellow-900/30' : 'bg-yellow-50'
     },
+    'EN_BASE' : {
+      borde: darkMode ? 'border-l-teal-100' : 'border-l-teal-200',
+      texto: darkMode ? 'text-teal-300' : 'text-teal-500',
+      fondo: darkMode ? 'bg-teal-900/30' : 'bg-teal-50'
+    },
+    'EN_CAMINO' : {
+      borde: darkMode ? 'border-l-cyan-500' : 'border-l-cyan-600',
+      texto: darkMode ? 'text-cyan-500' : 'text-cyan-700',
+      fondo: darkMode ? 'bg-cyan-900/30' : 'bg-cyan-50'
+    },
     'EN_SERVICIO': {
       borde: 'border-l-blue-500',
       texto: darkMode ? 'text-blue-400' : 'text-blue-700',
@@ -71,7 +81,7 @@ const CardSeguimiento = ({ servicio, onPress, darkMode }) => {
   return (
     <div 
       onClick={manejarClic}
-      className={`w-full sm:w-80 flex-shrink-0 border-l-4 p-4 rounded-xl shadow-sm transition-all cursor-pointer ${estilosEstatus[estatus]?.borde} 
+      className={`w-full sm:w-96 flex-shrink-0 border-l-4 p-4 rounded-xl shadow-sm transition-all cursor-pointer ${estilosEstatus[estatus]?.borde} 
         ${estiloActual.borde} 
         ${darkMode ? 'bg-[#1e2533] text-gray-100' : 'bg-white text-gray-800 border border-gray-100'}`}
     >
@@ -128,12 +138,15 @@ const CardSeguimiento = ({ servicio, onPress, darkMode }) => {
       </div>
 
       <div className="flex justify-between border-t border-gray-100 dark:border-gray-700/50 pt-2 sm:pt-3 gap-1 text-[9px] sm:text-[10px]">
-        <TimeItem label="ACT" time={formatearHora(servicio.h_activacion)} darkMode={darkMode} />
+        <TimeItem label="ACT" time={formatearHora(servicio.h_activacion)} darkMode={darkMode}/>
+        <TimeItem label="SAL_BAS" time={formatearHora(servicio.h_sal_base)} darkMode={darkMode}/>
         <TimeItem label="ORI" time={formatearHora(servicio.h_origen)} darkMode={darkMode} />
         <TimeItem label="INI" time={formatearHora(servicio.h_inicio)} darkMode={darkMode} />
         <TimeItem label="DES" time={formatearHora(servicio.h_destino)} darkMode={darkMode} />
+        <TimeItem label="REG" time={formatearHora(servicio.h_regreso)} darkMode={darkMode} />
+        <TimeItem label="LLE_REG" time={formatearHora(servicio.h_lleg_regreso)} darkMode={darkMode}/> 
+        <TimeItem label="LLE_BAS" time={formatearHora(servicio.h_llegada)} darkMode={darkMode} />
         <TimeItem label="FIN" time={formatearHora(servicio.h_final)} darkMode={darkMode} />
-        <TimeItem label="LLE" time={formatearHora(servicio.h_llegada)} darkMode={darkMode} />
       </div>
     </div>
   );

@@ -11,6 +11,11 @@ import MainConfig from './Configuracion/mainConfig';
 import VistaUsuario from './Configuracion/Usuarios/VistaUsuarios';
 import VistaUnidades from './Configuracion/Unidades/VistaUnidades';
 import VistaPersonal from './Configuracion/Personal/VistaPersonal';
+import VistaAseguradora from './Configuracion/Aseguradoras/VistaAseguradora';
+import VistaHospital from './Configuracion/Hospitales/VistaHospital';
+import VistaLugaresPf from './Configuracion/LugaresPuntos/VistaLugaresPf';
+import VistaActivos from './Configuracion/Activos/VistaActivos';
+import VistaTiposAct from './Configuracion/TiposActivos/VistaTipos';
 
 
 function LoginScreen() {
@@ -48,12 +53,12 @@ function LoginScreen() {
 
         localStorage.setItem(
           'user_id',
-          data.user.id
+          data.user.id_usuario
         );
 
         localStorage.setItem(
           'user_role',
-          data.user.rol
+          data.user.nombre_rol
         );
 
         localStorage.setItem(
@@ -61,9 +66,11 @@ function LoginScreen() {
           data.token
         );
 
-        if (data.user.rol === 'SUPER-ADMIN'){
+        console.log(data.user);
+        
+        if (data.user.nombre_rol === 'SUPER-ADMIN' || data.user.nombre_rol === 'ADMIN'){
           navigate('/dashboard');
-        } else if (data.user.rol === 'RADIO-OPERADOR') {
+        } else if (data.user.nombre_rol === 'OPERADOR') {
           navigate('/menu-operador');
         } else {
           navigate('/');
@@ -129,7 +136,7 @@ function App() {
     <Router>
       <Routes>
         <Route path="/" element={<LoginScreen />} />
-        <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['SUPER-ADMIN']}>
+        <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['SUPER-ADMIN', 'ADMIN']}>
           <Dashboard />
         </ProtectedRoute>}/>        
         <Route path="/folios-imss" element={<FoliosImss />}/>
@@ -139,6 +146,11 @@ function App() {
         <Route path="/usuario_vista" element={<VistaUsuario/>}/>
         <Route path="/unidades_vista" element={<VistaUnidades/>}/>
         <Route path="/personal_vista" element={<VistaPersonal/>}/>
+        <Route path="/aseguradora_vista" element={<VistaAseguradora/>}/>
+        <Route path="/hospital_vista" element={<VistaHospital/>}/>
+        <Route path="/lugar_vista" element={<VistaLugaresPf/>}/>
+        <Route path="/activos" element={<VistaActivos/>}/>
+        <Route path="/tipos_activos" element={<VistaTiposAct/>}/>
       </Routes>
     </Router>
   );

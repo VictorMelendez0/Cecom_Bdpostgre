@@ -42,3 +42,25 @@ export async function cambiarEstadoUnidades(id, estado) {
 
     return await response.json();
 };
+
+export const getUnidadById = async (id) =>{
+   
+    try {
+
+        const response = await fetch(
+            `/api/unidades/${id}`,
+            {
+                headers: {
+                    Authorization: `Bearer ${localStorage.getItem('token')}`
+                }
+            }
+        );
+
+        return await response.json();
+    } catch (error) {
+
+        console.error(error);
+
+        throw error;
+    }
+};
