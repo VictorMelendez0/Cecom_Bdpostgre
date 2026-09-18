@@ -152,7 +152,7 @@ const AgregarLugar = ({ isOpen, onClose, darkMode}) => {
     if (!isOpen) return null;
 
     return(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
             <div className={`w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl shadow-2xl overflow-hidden
                 ${darkMode ? 'bg-[#0b1120] border border-gray-800' : 'bg-white'}`}>
                 
@@ -165,7 +165,7 @@ const AgregarLugar = ({ isOpen, onClose, darkMode}) => {
                     </h2>
 
                     <button onClick={CerrarYLimpiar} className="p-2 hover:bg-gray-500/20 rounded-full cursor-pointer">
-                        <X className="w-5 h-5 text-gray-400"/>
+                        <X className={`w-5 h-5 ${darkMode ? 'text-white' : 'text-gray-900'}`}/>
                     </button>
                 </div>
 

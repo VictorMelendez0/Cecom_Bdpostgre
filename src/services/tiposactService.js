@@ -1,8 +1,6 @@
-const API_URL = `http://${window.location.hostname}:3001`;
-
 export async function getTiposActivos() {
 
-    const response = await fetch(`${API_URL}/api/tipos`);
+    const response = await fetch('/api/tipos');
 
     return await response.json();
 };

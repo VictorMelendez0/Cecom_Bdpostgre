@@ -1,11 +1,9 @@
-const API_URL = `http://${window.location.hostname}:3001`;
-
 export const obtenerPersonal = async () => {
 
     try {
 
         const response = await fetch(
-            `${API_URL}/api/personal`
+            '/api/personal'
         );
 
         const data = await response.json();
@@ -45,7 +43,7 @@ export async function cambiarEstadoPersonal(id, estado) {
 
 export const crearPersonal = async (formData) => {
 
-    const response = await fetch(`${API_URL}/api/personal`, {
+    const response = await fetch('/api/personal', {
         method: 'POST',
         headers: {
             Authorization: `Bearer ${localStorage.getItem('token')}`
@@ -67,7 +65,7 @@ export const obtenerPersonalPorId = async (id) => {
     try {
 
         const response = await fetch(
-            `${API_URL}/api/personal/${id}`
+            `/api/personal/${id}`
         );
 
         return await response.json();

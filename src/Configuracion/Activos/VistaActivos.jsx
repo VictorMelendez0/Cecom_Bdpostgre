@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-    X, Menu, Sun, Moon, ToggleRight, ToggleLeft, SquarePen,
-    UsbIcon, 
+    X, Menu, Sun, Moon, ToggleRight, ToggleLeft, SquarePen, 
 } from 'lucide-react'
 import KPIUnidades from '../../components/KPIUnidades';
 import Sidebar from '../../components/Sidebar';
 import { cambiarEdtadoActivo, getActivos } from '../../services/activosService';
+import { getTiposActivos } from '../../services/tiposactService';
+import AgregarActivo from './AgregarActivo';
+import EditarActivo from './EditarActivos';
 
 
 
@@ -29,6 +31,7 @@ const VistaActivos = () => {
     const [agregarActivo, setAgregarActivo] = useState(false);
     const [editar, setEditar] = useState(false);
     const [activoEditar, setActivoEditar] = useState(null);
+    const [tiposActivos, setTiposActivos] = useState([]);
     const [filtroTipo, setFiltroTipo] = useState('TODOS');
 
     const handleNavigation = (path) => navigate(path);
@@ -39,11 +42,13 @@ const VistaActivos = () => {
 
     const toggleTheme = () => setTheme(!darkMode);
 
-    const tiposActivos = [...new Set(activo?.map(u => u.id_tipo_activo).filter(Boolean))];
 
     const activosFiltrados = filtroTipo === 'TODOS'
         ? activo
-        : activo.filter(u => u.tipo === filtroTipo);
+        : activo.filter(
+            (item) =>
+                Number(item.id_tipo_activo) === Number(filtroTipo)
+        );
 
     
     const toggleEstadoActivos = async (material) => {
@@ -110,18 +115,30 @@ const VistaActivos = () => {
 
             const data = await getActivos();
 
-            setActivo(data.activo);
+            setActivo(data.material ?? []);
 
         } catch (error) {
 
             console.error(error);
+            setActivo([]);
         }
     };
     
+    const cargarTiposActivos = async () => {
+        try {
+            const data = await getTiposActivos();
+
+            setTiposActivos(data.tipo ?? []);
+        } catch (error) {
+            console.error('Error al cargar tipos de activos:', error);
+            setTiposActivos([]);
+        }
+    };
 
     useEffect(() => {
 
         cargarActivo();
+        cargarTiposActivos();
 
         const actualizacion = setInterval(() => {
             cargarActivo();
@@ -159,7 +176,7 @@ const VistaActivos = () => {
                             <h2 className={`text-lg sm:text-2xl md:text-3xl font-bold 
                                 ${darkMode ? 'text-white' : 'text-gray-950'}`}
                             >
-                                Configuracion de activos
+                                Configuración de activos
                             </h2>
                             <p className={`text-xs sm:text-sm 
                                 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}
@@ -178,7 +195,7 @@ const VistaActivos = () => {
                                     ? 'bg-gray-800 border-gray-700 text-yellow-400' 
                                     : 'bg-white border-gray-300 text-gray-600'}`}
                         >
-                            {darkMode ? <Sun className="w-4 h-5 sm:w-5 sm:h-5"/> : <Moon className="w-4 h-4 sm:w-5 sm:h-5"/>}
+                            {darkMode ? <Sun className="w-4 h-4 sm:w-5 sm:h-5"/> : <Moon className="w-4 h-4 sm:w-5 sm:h-5"/>}
                         </button>
                     </div>               
                 </header>
@@ -199,6 +216,33 @@ const VistaActivos = () => {
                         </button>
 
                         {/*Aqui va el filtro */}
+                        <div className="mt-4 flex items-center gap3">
+                            <label className={`text-sm font-semibold ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                               Filtrar por tipo:
+                            </label>
+
+                            <select
+                                value={filtroTipo}
+                                onChange={(e) => setFiltroTipo(e.target.value)}
+                                className={`px-3 py-2 rounded-xl text-sm border outline-none ${
+                                    darkMode
+                                        ? 'bg-gray-800 border-gray-700 text-white'
+                                        : 'bg-white border-gray-300 text-gray-800'
+                                }`}
+                            >
+                                <option value="TODOS">Todos los tipos</option>
+
+                                {tiposActivos.map((tipo) => (
+                                    <option
+                                        key={tipo.id_tipo_activo}
+                                        value={tipo.id_tipo_activo}
+                                    >
+                                        {tipo.nombre}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        
                     </div>
 
                     {/*Tabla activos*/}
@@ -213,6 +257,7 @@ const VistaActivos = () => {
                                     <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Marca</th>
                                     <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Cantidad</th>
                                     <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Estatus</th>
+                                    <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>activo</th>
                                     <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Observaciones</th>
                                     <th className={`pb-3 sm:pb-4 font-bold text-right px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Acciones</th>
                                 </tr>
@@ -220,7 +265,7 @@ const VistaActivos = () => {
 
                             <tbody className="divide-y divide-gray-800/50">
                                 
-                                {activo?.length > 0 ? (activosFiltrados.map((material) => (
+                                {activosFiltrados?.length > 0 ? (activosFiltrados.map((material) => (
 
                                         <tr
                                             key={material.id_activo}
@@ -241,12 +286,12 @@ const VistaActivos = () => {
                                             {/*Columna tipo material*/}
                                             
                                             <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                                {material.tipo}
+                                                {material.nombre_tipo}
                                             </td>
 
                                             {/*Columna marca*/}
                                             <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                                {ubicacion.marca}
+                                                {material.marca}
                                             </td>
 
                                             {/*Columna cantidad*/}
@@ -259,12 +304,7 @@ const VistaActivos = () => {
                                                 {material.estatus}
                                             </td>
 
-                                            {/*Columna observaciones*/}
-                                            <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                                {material.observaciones}
-                                            </td>
-
-                                            {/*Columna de estado*/}
+                                            {/*Columna activo*/}
                                             <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                                                 <button
                                                     title='Activar / Desactivar'
@@ -299,13 +339,39 @@ const VistaActivos = () => {
                                                 </button>
                                             </td>
 
+                                            {/*Columna observaciones*/}
+                                            <td className={`py-2 sm:py-4 px-2 text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                                                {material.observaciones}
+                                            </td>
+
+                                            {/*Columna acciones*/}
+                                            <td className="py-2 sm:py-4 px-2 text-right whitespace-nowrap space-x-1">
+                                                <button 
+                                                    onClick={() => {
+                                                        setActivoEditar(material);
+                                                        setEditar(true);
+                                                    }}
+                                                    title='Editar'
+                                                    className={`p-1 sm:p-1.5 rounded-lg cursor-pointer transition-colors inline-block 
+                                                        ${darkMode 
+                                                        ? 'bg-gray-800 hover:bg-gray-700' 
+                                                        : 'bg-gray-100 hover:bg-gray-200'
+                                                        }`}
+                                                >
+                                                <SquarePen 
+                                                    className="w-3 h-3 sm:w-4 h-4" 
+                                                    style={{ color: '#3E1DE2' }} // Amarillo brillante (Yellow-500 de Tailwind)
+                                                />
+                                                </button>
+                                            </td>                                          
+
                                         </tr>
                                     
                                         ))
                                     ) : (
                                         <tr>
                                             <td
-                                                colSpan="7"
+                                                colSpan="9"
                                                 className="py-8 text-center text-gray-500 italic text-sm"
                                             >
                                                 No se encontraron activos de ese tipo
@@ -317,11 +383,21 @@ const VistaActivos = () => {
                             </tbody>                        
                         </table>
                     </div>
-                </div>
-
-                
+                </div>                
 
             </main>
+            <AgregarActivo
+                isOpen={agregarActivo}
+                onClose={() => setAgregarActivo(false)}
+                darkMode={darkMode}
+            />
+            <EditarActivo
+                isOpen={editar}
+                onClose={() => setEditar(false)}
+                activoEditar={activoEditar}
+                darkMode={darkMode}
+                recargarEditar={cargarActivo}
+            />
         </div>
     )
 };

@@ -24,9 +24,13 @@ const verifyToken = (req, res, next) => {
 
         next();
     } catch (error) {
+
+        console.error('Error JWT:', error);
+        
         return res.status(401).json({
             success: false,
-            message: 'Token invalido'
+            message: 'Token invalido',
+            error: error.message
         });
     }
 };

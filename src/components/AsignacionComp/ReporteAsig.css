@@ -1,0 +1,81 @@
+@page {
+    size: letter;
+    margin: 12mm;
+}
+
+.hoja-reporte {
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+
+    width: 100%;
+    max-width: 216mm;
+
+    margin: 0 auto;
+    padding: 12mm;
+
+    background: white;
+}
+
+@media screen and (max-width: 768px) {
+    .hoja-reporte {
+        padding: 20px;
+    }
+}
+
+
+@media print {
+
+    *{
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    html,
+    body {
+        margin: 0;
+        padding: 0;
+
+        background: white !important;
+    }
+
+    .hoja-reporte {
+        width: 100%;
+        max-width: 100%;
+        min-height:auto !important;
+
+        margin: 0 !important;
+        padding: 5mm !important;
+
+        box-shadow: none !important;
+        border-radius: 0 !important;
+    }
+
+    .no-print {
+        display: none !important;
+    }
+
+    .salto-pagina {
+        page-break-before: always;
+        break-before: page;
+    }
+
+    .evitar-salto {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .grid-info-general{
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+
+    .grid-tripulacion{
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+
+    .grid-equipamiento{
+        grid-template-columns: repeat(3, 1fr) !important;
+    }
+
+}
+

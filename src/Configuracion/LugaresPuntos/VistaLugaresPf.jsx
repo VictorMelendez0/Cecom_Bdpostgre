@@ -211,7 +211,7 @@ const VistaLugaresPf = () => {
                         
                         <div className="mt-4 flex items-center gap-3">
                             <label className={`text-sm font-semibold ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                                Filtar por tipo:
+                                Filtrar por tipo:
                             </label>
 
                             <select
@@ -343,7 +343,7 @@ const VistaLugaresPf = () => {
                                                 >
                                                 <SquarePen 
                                                     className="w-3 h-3 sm:w-4 h-4" 
-                                                    style={{ color: '#3E1DE2' }} // Amarillo brillante (Yellow-500 de Tailwind)
+                                                    style={{ color: '#3E1DE2' }} 
                                                 />
                                                 </button>
                                             </td>

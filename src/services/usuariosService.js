@@ -1,8 +1,6 @@
-const API_URL = `http://${window.location.hostname}:3001`;
-
 export async function getUsuarios() {
 
-    const response = await fetch(`${API_URL}/api/usuarios`);
+    const response = await fetch('/api/usuarios');
 
     return await response.json();
 }

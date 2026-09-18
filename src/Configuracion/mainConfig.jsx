@@ -8,7 +8,8 @@ import {
   AlertTriangle, Clipboard, Settings, LogOut, Clock, Menu, Sun, Moon,
   FireExtinguisher, RadioTower, Briefcase, BriefcaseMedical,
   Boxes,
-  ListOrdered
+  ListOrdered,
+  ToolCase
 } from 'lucide-react';
 import KPIUnidades from '../components/KPIUnidades';
 
@@ -149,11 +150,11 @@ const MainConfig = () => {
                 <h2 className={`text-xs uppercase tracking-widest font-bold mb-3 sm:mb-4 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Catálogos</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4">
                   <ConfigItem icon={ShieldCheck} title="Aseguradoras" description="Convenios" color="#10B981" darkMode={darkMode} onClick={() => navigate('/aseguradora_vista')} />
-                  <ConfigItem icon={Boxes} title="Activos" description="Equipo, equipo extra, materiales" color="#B8873D" darkMode={darkMode} onClick={() => navigate('/activos')} />
-                  <ConfigItem icon={ListOrdered} title="Tipo de Activos" description="Medicamento, Soluciones, Etc." color="#85654E" darkMode={darkMode} onClick={() => navigate('/tipos_activos')} />
+                  <ConfigItem icon={ToolCase} title="Activos" description="Equipo, equipo extra, materiales" color="#B8873D" darkMode={darkMode} onClick={() => navigate('/activos')} />
+                  <ConfigItem icon={ListOrdered} title="Tipo de Activos" description="Nombre, prefijo de activos" color="#85654E" darkMode={darkMode} onClick={() => navigate('/tipos_activos')} />
                   <ConfigItem icon={MapPin} title="Puntos Fijos" description="Bases operativas" color="#F97316" darkMode={darkMode} onClick={() => navigate('/lugar_vista')} />
                   <ConfigItem icon={Hospital} title="Hospitales" description="Unidades de referencia" color="#06B6D4" darkMode={darkMode} onClick={() => navigate('/hospital_vista')} />
-                  <ConfigItem icon={ClipboardList} title="Servicios" description="Tipos y tarifas" color="#6366F1" darkMode={darkMode} onClick={() => navigate('/config/servicios')} />
+                  <ConfigItem icon={ClipboardList} title="Servicios" description="Tipos y tarifas" color="#6366F1" darkMode={darkMode} onClick={() => navigate('/servicios')} />
                 </div>
             </section>
         </div>

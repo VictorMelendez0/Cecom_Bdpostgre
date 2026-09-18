@@ -67,7 +67,7 @@ const CambiarPassword = ({ isOpen, onClose, darkMode, usuarioEditar}) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40">
       <div className={`w-full max-w-md rounded-[2.5rem] shadow-2xl p-8 relative animate-in fade-in zoom-in duration-200 
         ${darkMode ? 'bg-[#111827] border border-gray-800' : 'bg-white'}`}>
         
@@ -76,7 +76,7 @@ const CambiarPassword = ({ isOpen, onClose, darkMode, usuarioEditar}) => {
           onClick={onClose} 
           className="absolute top-6 right-6 p-2 rounded-full hover:bg-gray-500/10 transition-colors cursor-pointer"
         >
-          <X className="w-6 h-6 text-gray-400" />
+          <X className={`w-5 h-5 ${darkMode ? 'text-white' : 'text-gray-900'}`}/>
         </button>
 
         {/* Cabecera */}

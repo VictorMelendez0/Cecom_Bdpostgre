@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { BrowserRouter as Router, Routes, Route, useNavigate, replace } from 'react-router-dom';
 import './index.css';
 import Dashboard from './Admin/dashboard/dashboard';
 import FoliosImss from './Admin/FoliosImss/FoliosImss';
@@ -16,12 +16,34 @@ import VistaHospital from './Configuracion/Hospitales/VistaHospital';
 import VistaLugaresPf from './Configuracion/LugaresPuntos/VistaLugaresPf';
 import VistaActivos from './Configuracion/Activos/VistaActivos';
 import VistaTiposAct from './Configuracion/TiposActivos/VistaTipos';
+import VistaServicios from './Configuracion/Servicios/VistaServicios';
+import MainAsignacion from './Admin/AsigUnidades/MainAsignacion';
+import { AlertTriangle,  } from 'lucide-react';
+
+import Notificacion_2 from './Sonidos/Notificacion_2.mp3';
+import { AlertasProvider } from './Context/AlertasContext';
+
+import SessionTimeout from './components/SessionTemp';
 
 
 function LoginScreen() {
   const [usuario, setUsuario] = useState('');
   const [password, setPassword] = useState('');
   const navigate = useNavigate();
+
+  useEffect(() =>{
+
+    const token = localStorage.getItem("token");
+    const rol = localStorage.getItem("user_role");
+
+    if (!token) return;
+
+    if ( rol === "SUPER-ADMIN" || rol === "ADMIN") {
+      navigate("/dashboard", { replace: true});
+    } else if (rol === "OPERADOR"){
+      navigate("/menu-operador", {replace: true});
+    }
+  }, [navigate]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -65,13 +87,11 @@ function LoginScreen() {
           'token',
           data.token
         );
-
-        console.log(data.user);
         
         if (data.user.nombre_rol === 'SUPER-ADMIN' || data.user.nombre_rol === 'ADMIN'){
-          navigate('/dashboard');
+          navigate('/dashboard', {replace: true });
         } else if (data.user.nombre_rol === 'OPERADOR') {
-          navigate('/menu-operador');
+          navigate('/menu-operador', {replace: true });
         } else {
           navigate('/');
         }
@@ -131,27 +151,341 @@ function LoginScreen() {
   );
 }
 
+function AlertasGlobales({ alertas, setAlertas }){
+
+  const alertasNotificadas = React.useRef(new Set());
+  const sonidoHabilitadoRef = React.useRef(false);
+
+  const obtenerAlertas = async () => {
+
+    try {
+
+      const response = await fetch('/api/alertas');
+
+      if (!response.ok) {
+        throw new Error(`Error HTTP: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      if (data.success) {
+
+        const nuevasAlertas = data.alertas || [];
+
+        setAlertas(nuevasAlertas);
+
+        for (const servicio of nuevasAlertas) {
+
+          const id = servicio.id_servicios;
+
+          if (alertasNotificadas.current.has(id)) {
+            continue;
+          }
+
+          alertasNotificadas.current.add(id);
+
+
+          if (sonidoHabilitadoRef.current) {
+
+            const audio = new Audio(Notificacion_2);
+
+            audio.volume = 1;
+
+            audio.play()
+              .catch(error => {
+                console.error(
+                  'No se pudo reproducir el sonido:',
+                  error
+                );
+              });
+          }
+
+          if ('serviceWorker' in navigator) {
+
+            try {
+
+              const registration = 
+                await navigator.serviceWorker.ready;
+                
+              await registration.showNotification(
+                '⚠️ ALERTA DE SALIDA',
+                {
+                  body:
+                    `${servicio.folio} - Unidad ${servicio.clave_unidad}\n` +
+                    `Han transcurrido más de 20 minutos desde la asignacion`,
+                  
+                    tag: `Salida-${id}`
+                }
+              );
+
+              console.log(
+                'Notificación envida:',
+                servicio.folio
+              );
+
+            } catch (error) {
+
+              console.error(
+                'Error mostrando notificacion:',
+                error
+              );
+            }           
+            
+          }
+          
+        };
+
+      }
+
+    } catch (error) {
+
+      console.error(
+        'Error obteniendo alertas globales:',
+        error
+      );
+
+    }
+  };
+
+  useEffect(() => {
+
+    obtenerAlertas();
+
+    const intervalo = setInterval(() => {
+      obtenerAlertas();
+    }, 10000);
+
+    return () => clearInterval(intervalo);
+
+  }, []);
+
+
+  useEffect(() => {
+
+    const activarSonido = async () => {
+
+      if (sonidoHabilitadoRef.current) {
+        return;
+      }
+
+      try {
+
+        const audio = new Audio(Notificacion_2);
+
+        audio.volume = 0;
+
+        await audio.play();
+
+        audio.pause();
+        audio.currentTime = 0;
+
+        sonidoHabilitadoRef.current = true;
+
+        console.log('Sonido de alerta de habilitado');
+
+        if ('Notification' in window) {
+
+          const permiso =
+            await Notification.requestPermission();
+
+          console.log(
+            'Permiso de notificaciones:',
+            permiso
+          );
+        }
+
+        document.removeEventListener(
+          'pointerdown',
+          activarSonido
+        );
+
+        document.removeEventListener(
+          'keydown',
+          activarSonido
+        );
+        
+      } catch (error) {
+
+        console.error(
+          `No se pudo habilitar sonido`,
+          error
+        );
+      }
+    };
+
+    document.addEventListener(
+      'pointerdown',
+      activarSonido
+    );
+
+    document.addEventListener(
+      'keydown',
+      activarSonido
+    );
+
+    return () => {
+
+      document.removeEventListener(
+        'pointerdown',
+        activarSonido
+      );
+
+      document.removeEventListener(
+        'keydown',
+        activarSonido
+      );
+    };
+  }, []);
+
+  return (
+    <>
+      {alertas.length > 0 && (
+        <div
+          className="
+            fixed top-5 right-5 z-[9999]
+            w-[360px] max-w-[90vw]
+            rounded-xl border shadow-2xl p-4
+            bg-white border-red-200 text-gray-800
+          "
+        >
+
+          <div className="flex items-start gap-3">
+
+            <div className="text-red-500 animate-pulse">
+
+              <AlertTriangle
+                size={28}
+                strokeWidth={2.5}
+              />
+
+            </div>
+
+            <div className="flex-1">
+
+              <p className="font-black text-red-500">
+                ALERTA DE SALIDA
+              </p>
+
+              <p className="text-sm font-semibold mt-1">
+                Se ha superado el tiempo permitido
+                para la salida de la base o punto fijo.
+              </p>
+
+            </div>
+
+          </div>
+
+          <div className="mt-3 space-y-2">
+            {alertas.map((servicio) => (
+
+              <div
+                key={servicio.id_servicios}
+                className="p-3 rounded-lg border border-red-200 bg-red-50"
+              >
+                <div className="font-black">
+                  {servicio.folio}
+                </div>
+
+                <div>
+
+                  Unidad:{' '}
+
+                  <span className="font-bold">
+                    {servicio.clave_unidad || '---'}
+                  </span>
+                  
+                </div>
+
+                <div>
+
+                  Asignación:{' '}
+                  
+                  <span className="font-bold">
+                    {servicio.h_asignacion}
+                  </span>
+
+                </div>             
+
+              </div>
+
+            ))}
+          </div>
+
+        </div>
+      )}
+
+    </>
+    
+  );
+}
+
 function App() {
+
+  const [alertas, setAlertas] = useState([])
+
+  useEffect(()=> {
+
+    if ('serviceWorker' in navigator) {
+
+      navigator.serviceWorker
+        .register('/service-worker.js')
+        .then((registration) => {
+
+          console.log(
+            'Service worker registrado:',
+            registration.scope
+          );
+        })
+        .catch((error) => {
+
+          console.error(
+            'Error registrado Service Worker:',
+            error
+          );
+        });
+    }
+
+  }, []);
+
   return (
     <Router>
-      <Routes>
-        <Route path="/" element={<LoginScreen />} />
-        <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['SUPER-ADMIN', 'ADMIN']}>
-          <Dashboard />
-        </ProtectedRoute>}/>        
-        <Route path="/folios-imss" element={<FoliosImss />}/>
-        <Route path="/privados" element={<MainPrivados />}/>
-        <Route path="/menu-operador" element={<MenuOperador />}/>
-        <Route path="/configuracion" element={<MainConfig />}/>
-        <Route path="/usuario_vista" element={<VistaUsuario/>}/>
-        <Route path="/unidades_vista" element={<VistaUnidades/>}/>
-        <Route path="/personal_vista" element={<VistaPersonal/>}/>
-        <Route path="/aseguradora_vista" element={<VistaAseguradora/>}/>
-        <Route path="/hospital_vista" element={<VistaHospital/>}/>
-        <Route path="/lugar_vista" element={<VistaLugaresPf/>}/>
-        <Route path="/activos" element={<VistaActivos/>}/>
-        <Route path="/tipos_activos" element={<VistaTiposAct/>}/>
-      </Routes>
+
+      <SessionTimeout />
+
+      <AlertasGlobales alertas={alertas} setAlertas={setAlertas} />
+
+      <AlertasProvider alertas={alertas}>
+
+        <Routes>
+          <Route path="/" element={<LoginScreen />} />
+
+          <Route 
+            path="/dashboard" 
+            element={
+            <ProtectedRoute allowedRoles={['SUPER-ADMIN', 'ADMIN']}>
+              <Dashboard />
+            </ProtectedRoute>}
+          />  
+
+          <Route path="/folios-imss" element={<FoliosImss />}/>
+          <Route path="/privados" element={<MainPrivados />}/>
+          <Route path="/menu-operador" element={<MenuOperador />}/>
+          <Route path="/configuracion" element={<MainConfig />}/>
+          <Route path="/usuario_vista" element={<VistaUsuario/>}/>
+          <Route path="/unidades_vista" element={<VistaUnidades/>}/>
+          <Route path="/personal_vista" element={<VistaPersonal/>}/>
+          <Route path="/aseguradora_vista" element={<VistaAseguradora/>}/>
+          <Route path="/hospital_vista" element={<VistaHospital/>}/>
+          <Route path="/lugar_vista" element={<VistaLugaresPf/>}/>
+          <Route path="/activos" element={<VistaActivos/>}/>
+          <Route path="/tipos_activos" element={<VistaTiposAct/>}/>
+          <Route path="/servicios" element={<VistaServicios/>}/>
+          <Route path="/asignar_unidad" element={<MainAsignacion/>}/>
+        </Routes>
+
+      </AlertasProvider>
+
+      
     </Router>
   );
 }

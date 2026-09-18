@@ -269,17 +269,17 @@ const VistaAseguradora = () => {
                     <table className="w-full text-left border-collapse min-w-[600px]"> 
                         <thead>
                         <tr className="text-gray-500 text-[9px] sm:text-[10px] uppercase tracking-widest border-b border-gray-800">
-                            <th className="pb-3 sm:pb-4 font-bold px-2">Nombre</th>
-                            <th className="pb-3 sm:pb-4 font-bold px-2">Contacto</th>
-                            <th className="pb-3 sm:pb-4 font-bold px-2">Telefono</th>
-                            <th className="pb-3 sm:pb-4 font-bold px-2">E-mail</th>
-                            <th className="pb-3 sm:pb-4 font-bold px-2">Estado</th>
-                            <th className="pb-3 sm:pb-4 font-bold text-right px-2">Acciones</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Nombre</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Contacto</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Telefono</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>E-mail</th>
+                            <th className={`pb-3 sm:pb-4 font-bold px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Estado</th>
+                            <th className={`pb-3 sm:pb-4 font-bold text-right px-2 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>Acciones</th>
                         </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-800/50">
                         {aseguradora.length > 0 ? aseguradora.map((aseguradora, index) => (
-                            <tr key={aseguradora.id} className="group hover:bg-gray-800/30 transition-colors">
+                            <tr key={aseguradora.id ?? index} className="group hover:bg-gray-800/30 transition-colors">
 
                                 {/* Nombre: Siempre visible (negro en claro, blanco en oscuro) */}
                                 <td className={`py-2 sm:py-4 px-2 font-bold text-[10px] sm:text-xs ${darkMode ? 'text-white' : 'text-gray-800'}`}>

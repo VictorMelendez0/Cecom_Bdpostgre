@@ -40,7 +40,7 @@ function MenuOperador() {
             
             {/* Sidebar para móvil */}
             {sidebarOpen && (
-                <div className="fixed inset-0 bg-black/50 z-30 sm:hidden backdrop-blur-sm"
+                <div className="fixed inset-0 bg-black/50 z-30 sm:hidden"
                     onClick={() => setSidebarOpen(false)} />
             )}
 

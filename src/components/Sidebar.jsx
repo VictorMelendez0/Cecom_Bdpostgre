@@ -7,6 +7,8 @@ import {
     Settings, Clock, LogOut,
 } from "lucide-react";
 
+import { logout } from "../utils/auth";
+
 const NavItem = ({ icon: Icon, label, color, to, darkMode, active, onClick}) => {
     return (
         <button
@@ -33,6 +35,7 @@ const Sidebar = ({ darkMode, sidebarOpen, setSidebarOpen }) => {
     const location = useLocation();
     const [hora, setHora] = useState("");
     const [fecha, setFecha] = useState("");
+    const [nombreUsuario, setNombreUsuario] = useState("");
 
     const handleNavigation = (path) => {
         navigate(path);
@@ -63,7 +66,7 @@ const Sidebar = ({ darkMode, sidebarOpen, setSidebarOpen }) => {
         {
             title: "Gestion",
             items: [
-                { label: "Asig. de unidades", icon: Ambulance, color: "#DB0000", path: "/asignacion" },
+                { label: "Asig. de unidades", icon: Ambulance, color: "#DB0000", path: "/asignar_unidad" },
                 { label: "Apoyos", icon: HeartHandshake, color: "#F25FF2", path: "/apoyos" },
                 { label: "Incidencias", icon: AlertTriangle, color: "#f23c4d", path: "/incidencias"},
                 { label: "Novedades", icon: Clipboard, color: "#A67030", path: "/novedades" },
@@ -71,6 +74,14 @@ const Sidebar = ({ darkMode, sidebarOpen, setSidebarOpen }) => {
             ],
         },
     ];
+
+    useEffect(() => {
+        const nombre = localStorage.getItem("user_name");
+
+        if (nombre) {
+            setNombreUsuario(nombre);
+        }
+    }, []);
 
     useEffect(() => {
         const actualizarHora = () => {
@@ -106,7 +117,7 @@ const Sidebar = ({ darkMode, sidebarOpen, setSidebarOpen }) => {
         <>
             {sidebarOpen && (
                 <div
-                    className="fixed inset-0 bg-black/50 z-40 lg:hidden backdrop-blur-sm"
+                    className="fixed inset-0 bg-black/50 z-40 lg:hidden"
                     onClick={() => setSidebarOpen(false)}
                 />
             )}
@@ -163,6 +174,19 @@ const Sidebar = ({ darkMode, sidebarOpen, setSidebarOpen }) => {
                     darkMode ? "border-gray-800" : "border-gray-100"
                 }`}
                 >
+                    <div className={`mb-3 px-3 py-2 rounded-xl ${
+                            darkMode
+                                ? "bg-gray-900/50 border border-gray-800"
+                                : "bg-gray-100 border border-gray-200"
+                        }`}
+                    >
+                        <p className="text-xs opacity-70">
+                            Sesion iniciada
+                        </p>
+                        <p className="text-sm font-semibold truncate">
+                            {nombreUsuario}
+                        </p>
+                    </div>
                     <div
                         className={`flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 sm:py-3 mb-2 rounded-lg sm:rounded-xl border ${
                         darkMode
@@ -184,10 +208,7 @@ const Sidebar = ({ darkMode, sidebarOpen, setSidebarOpen }) => {
                     </div>
 
                     <button
-                        onClick={() => {
-                        localStorage.removeItem("token");
-                        window.location.href = "/";
-                        }}
+                        onClick={() => logout(navigate)}
                         className="flex items-center gap-2 sm:gap-3 w-full p-2 sm:p-2.5 rounded-lg sm:rounded-xl text-gray-500 hover:text-[#EC6F7C] hover:bg-[#EC6F7C]/10 transition-all cursor-pointer"
                     >
                         <LogOut className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" />

@@ -316,7 +316,7 @@ const VistaPersonal = () => {
                                             <div className="flex flex-wrap gap-1.5 max-w-[280px]">
                                                 {Array.isArray(persona.roles) && 
                                                     persona.roles?.map((rol) => {
-                                                        const rolLimpio = rol.toUpperCase();
+                                                        const rolLimpio = rol.nombre?.trim().toUpperCase() || 'SIN ROL';
 
                                                         const estilo = coloresRol(darkMode)[rolLimpio] || {
                                                             bg: darkMode

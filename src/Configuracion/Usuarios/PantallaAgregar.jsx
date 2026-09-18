@@ -342,7 +342,7 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
       <div className={`w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl shadow-2xl overflow-hidden
           ${darkMode ? 'bg-[#0b1120] border border-gray-800' : 'bg-white'}`}>
         
@@ -354,7 +354,7 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
             Registro Nuevo Usuario
           </h2>
           <button onClick={cerrarYlimpiar} className="p-2 hover:bg-gray-500/20 rounded-full cursor-pointer">
-            <X className="w-5 h-5 text-gray-400" />
+            <X className={`w-5 h-5 ${darkMode ? 'text-white' : 'text-gray-900'}`}/>
           </button>
         </div>
 
@@ -489,7 +489,7 @@ const PantallaAgregarUsuario = ({ isOpen, onClose, darkMode }) => {
                           <div className="relative w-full h-full flex items-center justify-center">
                             <img src={formData.foto_perfil.preview} alt="foto" className="w-full h-full object-cover rounded-full" />
                             <button type="button" onClick={(e) => { e.preventDefault(); EliminarImagen(); }}
-                              className="absolute top-4 right-6 w-7 h-7 bg-black/70 hover:bg-gray-500 backdrop-blur-sm border border-white/20 text-white shadow-lg rounded-full p-1 transition-all duration-200 hover:scale-110 cursor-pointer">
+                              className="absolute top-4 right-6 w-7 h-7 bg-black/70 hover:bg-gray-500 border border-white/20 text-white shadow-lg rounded-full p-1 transition-all duration-200 hover:scale-110 cursor-pointer">
                               <X className="w-4 h-4"/>
                             </button>
                           </div>

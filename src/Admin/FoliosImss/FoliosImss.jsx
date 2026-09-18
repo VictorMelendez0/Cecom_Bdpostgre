@@ -1,24 +1,19 @@
 import React, { useState, useEffect, useMemo, useCallback} from 'react';
-import { Ambulance, Activity, AlertTriangle, LogOut, ChartNoAxesCombined, Settings, 
-  User, Moon, Sun, Clock, Siren, Hourglass, CalendarDays, CalendarClock, 
-  Building,  Hospital, CircleDollarSign, HeartHandshake, TicketCheck,
-  Menu, X, Clipboard, MoveRight, FileText,
+import { Moon, Sun, Menu, MoveRight, FileText,
   PrinterCheck} from 'lucide-react'; 
 import { useNavigate } from 'react-router-dom';
 import AgregarSolicitante from './Agregar_Sol';
 import AgregarEstado from './Agrgar_Estado';
-import CardSeguimiento from './CardSeguimiento';
 import AsignarUnidad from './AsignarUnidad';
 import Seguimiento from './Seguimiento';
 import KPIUnidades from '../../components/KPIUnidades';
 import Sidebar from '../../components/Sidebar';
-
-const ESTADOS_MAPA = {
-  'EN_SERVICIO': { label: 'Activo', color: 'text-green-400 dark:text-emerald-500', bg: 'bg-emerald-500', pulse: 'animate-pulse' },
-  'EN_PROCESO': { label: 'Activo', color: 'text-green-400 dark:text-emerald-500', bg: 'bg-emerald-500', pulse: 'animate-pulse' },
-  'FINALIZADO': { label: 'Finalizado', color: 'text-red-400 dark:text-red-600', bg: 'bg-red-500', pulse: '' },
-  'NUEVO':  { label: 'Pendiente', color: 'text-amber-500', bg: 'bg-amber-500', pulse: '' },
-}
+import { getImss, getserviciosImss, registrarServicioImss } from '../../services/imssServices';
+import { getHospitales } from '../../services/hospitalesService';
+import { getServicios, getTiposServicios } from '../../services/serviciosService';
+import { getAsignaciones } from '../../services/asignacionService';
+import ReporteImss from './ReporteImss';
+import CardSeguimientoGen from '../../components/Card_seg_asign_gen/CardSeguimientoGen';
 
 const Traslados_Tipos = [
     "Sencillo",
@@ -33,401 +28,568 @@ const Prioridad = [
     "Progrmado"
 ];
 
-const NavItem = ({ icon: Icon, label, color, darkMode, onClick }) => {
-  return (
-    <button 
-      onClick={onClick}
-      className={`flex items-center gap-3 w-full p-2.5 rounded-xl transition-all duration-300 group cursor-pointer
-        ${darkMode ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:bg-gray-50'}`}
-      style={{ '--nav-color': color }}
-    >
-      <div className="p-1.5 rounded-lg transition-colors duration-300 group-hover:bg-[var(--nav-color)]/10">
-        <Icon 
-          className="w-5 h-5 shrink-0 transition-transform duration-300 group-hover:scale-110" 
-          style={{ color: color }} 
-        />
-      </div>
-      <span className="truncate whitespace-nowrap text-sm font-medium">
-        {label}
-      </span>
-    </button>
-  );
+const initialFormData = {
+    //Servicios
+    folio: '',
+    fecha_creacion: '',
+    hora_creacion: '',
+    id_solicitante: '',
+    id_servicio_prestado: '',
+    nombre_servicio_prestado: '',
+    observaciones: '',
+    nombre_receptor: '',
+    contacto_receptor: '',
+    codigo: '',
+
+    //Paciente
+    nombre_paciente: '',
+    fecha_nacimiento: '',
+    numero_seguridad: '',
+    edad: '',
+    habitacion: '',
+    diagnostico: '',
+
+    //destinos
+    hospital_origen: '',
+    hospital_origen_nombre: '',
+    hospital_destino: '',
+    hospital_destino_nombre: '',
+    observaciones_destinos: '',
+    tipo_traslado: '',
+    prioridad: ''
 };
 
 
 const FoliosImss = () => {
-  const navigate = useNavigate();
-  const [darkMode, setDarkMode] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const savedTheme = localStorage.getItem('app-theme');
-    if (savedTheme === 'dark') return true;
-    if (savedTheme === 'light') return false;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
-  });
+    
+    const [darkMode, setDarkMode] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        const savedTheme = localStorage.getItem('app-theme');
+        if (savedTheme === 'dark') return true;
+        if (savedTheme === 'light') return false;
+        return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    });
+    
+    const [hora, setHora] = useState(new Date().toLocaleTimeString());
+    const [cargando, setCargando] = useState(true);
+    const [sidebarOpen, setSidebarOpen] = useState(false);
+    
+    const [datosImss, setDatosImss] = useState([]);
+    const [solicitantes, setSolicitantes] = useState([]);
+    const [hospitales, setHospitales] = useState([]);
+    const [servicios, setServicios] = useState([]);
+    const [serviciosImss, setServiciosImss] = useState([]);
+    const [asignacionUnidad, setAsignacionUnidad] = useState([]);
+
+    const [filtroFecha, setFiltroFecha] = useState('GUARDIA_ACTUAL');
+    const [filtroEstatus, setFiltroEstatus] = useState('TODOS');
+    const [filtroFolio, setFiltroFolio] = useState('');
+
+    const [formData, setFormData] = useState(initialFormData);
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({
+            ...prev,
+            [name]: value
+        }))
+    };
+
+    const setTheme = (isDark) => {
+        localStorage.setItem('app-theme', isDark ? 'dark' : 'light');
+        setDarkMode(isDark);
+    };
+
+    const toggleTheme = () => setTheme(!darkMode);
   
-  const [hora, setHora] = useState(new Date().toLocaleTimeString());
-  const[fecha, setFecha] =useState(new Date().toLocaleDateString('es-MX', {weekday:'long', year:'numeric', month:'long', day: 'numeric'}));
-  const [db, setDb] = useState(null);
-  const [cargando, setCargando] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [serviciosHoy, setServiciosHoy] = useState([]);
-  const setTheme = (isDark) => {
-    localStorage.setItem('app-theme', isDark ? 'dark' : 'light');
-    setDarkMode(isDark);
-  };
-  const toggleTheme = () => setTheme(!darkMode);
   const [mostrarRecursos, setMostrarRecursos] = useState(false);
-  const [listaSolicitantes, setListaSolicitantes] = useState([]);
   const [datosSolicitante, setDatosSolicitante] = useState({ nombre: '', telefono: '', id: ''});
-  const [fechaNacimiento, setFechaNacimiento] = useState('');
-  const [edadPaciente, setEdadPaciente] = useState('');
-  const [listaServicios, setListaServicios] = useState([]);
-  const [tipoServicio, setTipoServicio] = useState('');
+
   const [menuSolicitante, setMenuSolicitante] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEstadoOpen, setIsEstadoOpen] = useState(false);
-  const [prioridadSelec, setPrioridadSelect] = useState('');
-  const [nombre, setNombre] = useState('');
-  const [numeross, setNumeroSs] =useState('');
-  const [CamaHab, setCamaHab] = useState('');
-  const [Diagnostico, setDiagnostico] = useState('');
-  const [traslado, setTraslado] = useState('');
-  const [aceptacion, setAceptacion] = useState('');
-  const [lugarOrigen, setLugarOrigen] = useState('');
-  const [lugarDestino, setLugarDestino] = useState('');
-  const [catalogoHospital, setCatalogoHospital] = useState([]);
+  const [reporteImss, setReporteImss] = useState(false)
+
   const [SugerenciasOrig, setSugerenciasOrig] = useState(false);
   const [SugerenciasDest, setSugerenciasDest] = useState(false);
-  const [NombreReceptor, setNombreReceptor] = useState('');
-  const [ContactoRecept, setContactoRecept] = useState('');
-  const [idOrigen, setIdOrigen] = useState('');
-  const [idDestino, setIdDestino] = useState('');
-  const [IdServicio, setIdServicio] =useState('');
-  const [NotaPac, setNotaPac] = useState('');
   const [servicioSeleccionado, setServicioSeleccionado] = useState(null);
   const [tipoModalAbierto, setTipoModalAbierto] = useState(null);
 
-  const fechaHoy = new Date().toLocaleDateString('es-MX', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric'
-  });
-  const handleNavigation = (ruta) => {
-    navigate(ruta); 
-    setSidebarOpen(false);
-  };
+    const fechaHoy = new Date().toLocaleDateString('es-MX', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+    });
+    
 
-  const abrirModalSeguimiento = (servicio, tipo) => {
-    setServicioSeleccionado(servicio);
-    setTipoModalAbierto(tipo);
-  };
-
-  const usuarioLogueado = localStorage.getItem('user_name') || 'Usuario Invitado';
-  const IdUsuario = localStorage.getItem('user_id') || 'Usuario Invitado'
-
-  const limpiarCampos = () => {
-        // Apartado Activación
-        setDatosSolicitante({ nombre: '', telefono: '' });
-        setNombreReceptor("");
-        setContactoRecept("");
-        setAceptacion("");
-        
-        // Apartado Paciente
-        setNombre("");
-        setFechaNacimiento("");
-        setEdadPaciente("");
-        setNumeroSs("");
-        setCamaHab("");
-        setDiagnostico("");
-        setNotaPac("");
-        
-        // Apartado Servicio
-        setLugarOrigen("");
-        setLugarDestino("");
-        setTipoServicio("");
-        setTraslado("");
-        setPrioridadSelect("");
+    const abrirModalSeguimiento = (servicio, tipo) => {
+        setServicioSeleccionado(servicio);
+        setTipoModalAbierto(tipo);
     };
 
-   const handleEnviarRegistro = async () => {
-        const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
-        // Generar un ID único simple para id_imss (similar al de tu imagen)
-        const idUnico = `IMSS-${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
-        const idunicoBitacora = `BIT-${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
-        const ahora = new Date();
-        const opcionesHora = { 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        second: '2-digit', 
-        hour12: false 
-        };
+    const objetoImss = datosImss[0];
 
-            // Construimos la cadena: "16/4/2026 19:40:51"
-            const fechaCorta = ahora.toLocaleDateString('es-MX'); // 16/4/2026
-            const hora24 = ahora.toLocaleTimeString('es-MX', opcionesHora); // 19:40:51
-    
-            const fechaHoraUnificada = `${fechaCorta} ${hora24}`;
+    const siguienteNumero = objetoImss?.ultimo_numero + 1
 
-        const datosARegistrar = {
-            targetSheet: "OPS_IMSS", // Indicamos a qué tabla va
-            "id_imss": idUnico,
-            "folio_imss": folioSugerido,
-            "fecha": new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-            "h_activacion": new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            "id_solicitante": datosSolicitante.id,
-            "solicitante_nombre": datosSolicitante.nombre,
-            "contacto_numero": datosSolicitante.telefono,
-            "nombre_receptor": NombreReceptor,
-            "codigo_aceptacion": aceptacion,
-            "paciente_nombre": nombre,
-            "paciente_fecha_nacimiento": fechaNacimiento,
-            "paciente_edad": edadPaciente,
-            "paciente_nss": numeross,
-            "paciente_habitacion": CamaHab,
-            "paciente_diagnostico": Diagnostico,
-            "paciente_nota": NotaPac,
-            "id_hospital_origen": idOrigen,
-            "hospital_origen": lugarOrigen,
-            "id_hospital_destino": idDestino,
-            "hospital_destino": lugarDestino,
-            "id_tipo_servicio": IdServicio,
-            "tipo_servicio": tipoServicio,
-            "tipo_traslado": traslado,
-            "estatus_clave": "NUEVO",
-            "estatus_nombre": "Nuevo",
-            "estatus_visual": "pending",
-            "prioridad": prioridadSelec,
-            "activo": "TRUE",
-            "finalizado": "FALSE",
-            "created_at": fechaHoraUnificada,
-            "created_by_id": IdUsuario,
-            "updated_at": fechaHoraUnificada,
-            "updated_by_id": IdUsuario,
-            "updated_by_nombre": usuarioLogueado            
-        };
+    const folioAutomatico = `${objetoImss?.clave}-${objetoImss?.año}-${String(siguienteNumero).padStart(4, "0")}`;
 
-        const registrarBitacora={
-          targetSheet: "OPS_IMSS_BITACORA", // Indicamos a qué tabla va
-          "id_bitacora": idunicoBitacora,
-          "id_imss": idUnico,
-          "fecha": new Date().toLocaleString(),
-          "hora": new Date().toLocaleTimeString(),
-          "accion": 'CREACIÓN DE FOLIO',
-          "comentario": 'Solicitud del Imss creada',
-          "estatus": "NUEVO",
-          "created_by_id": IdUsuario 
-        };
+    const limpiarCampos = () => {
+        setFormData(initialFormData);
+    };
+
+    const handleEnviarRegistro = async () => {
+        if (cargando) return;
 
         try {
-            await fetch(URL_API, {
-                method: 'POST',
-                mode: 'no-cors', // Google Apps Script suele requerir esto si no hay proxy
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(datosARegistrar)
+            setCargando(true);
+
+            const observDest_comp = [
+                formData.tipo_traslado ? `Tipo de traslado: ${formData.tipo_traslado}` : '',
+                formData.prioridad ? `Prioridad: ${formData.prioridad}` : ''
+            ].filter(Boolean).join(', ');
+
+            const response = await registrarServicioImss({
+                folio: formData.folio,
+                id_solicitante: formData.id_solicitante,
+                id_servicio_prestado: formData.id_servicio_prestado,
+                observaciones: formData.observaciones,
+                fecha_creacion: formData.fecha_creacion,
+                hora_creacion: hora,
+                nombre_receptor: formData.nombre_receptor,
+                contacto_receptor: formData.contacto_receptor,
+                codigo: formData.codigo,
+
+                nombre: formData.nombre_paciente,
+                fecha_nacimiento: formData.fecha_nacimiento,
+                edad: formData.edad,
+                numero_seguridad: formData.numero_seguridad,
+                diagnostico: formData.diagnostico,
+                habitacion: formData.habitacion,
+
+                hospital_origen: formData.hospital_origen_nombre,
+                hospital_destino: formData.hospital_destino_nombre,
+                observaciones_destinos: observDest_comp  
+
             });
 
-            await fetch(URL_API, {
-                method: 'POST',
-                mode: 'no-cors', // Google Apps Script suele requerir esto si no hay proxy
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(registrarBitacora)
-            });
 
-            // Al usar no-cors, no podemos leer el JSON de respuesta, 
-            // así que ejecutamos la limpieza inmediatamente después de que termine la petición.
-            alert("Registro guardado y formulario limpio.");
-            setIsEstadoOpen(false);
-            limpiarCampos();
-            setTimeout(() => {
-            refrescarDatos();
-        }, 500);
-
-        } catch (error) {
-            console.error("Error de red:", error);
-            alert("Error al intentar conectar con el servidor.");
-        }
-    };
-
-    const handleSaveSeguimiento = (datosActualizados) => {
-        setDb(prevDb => {
-            if (!prevDb) return prevDb;
-            return {
-                ...prevDb,
-                servicios_imss: prevDb.servicios_imss.map(s => 
-                    s.folio_imss === datosActualizados.folio_imss ? { ...s, ...datosActualizados } : s
-                )
-            };
-        });
-    };
-
-  
-  const refrescarDatos = useCallback(async () => {
-        const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
-        try {
-            const res = await fetch(URL_API);
-            const data = await res.json();
-            setDb(data); // Esto actualizará automáticamente el folioSugerido gracias al useMemo
-            
-            // Actualizar también las listas si es necesario
-            setListaSolicitantes(data.solicitantes || []);
-            setCatalogoHospital(data.hospitales_cat || []);
-            console.log("Datos actualizados y folio recalculado");
-        } catch (err) {
-            console.error("Error al refrescar:", err);
-        }
-    }, []);  
-
-    const asignacionActiva = useMemo(() => {
-    if (!db?.asignaciones || !servicioSeleccionado) return null;
-    
-    // Buscamos en la tabla de asignaciones la que coincida con el folio o unidad
-    return db.asignaciones.find(asig => 
-        asig.id_asignacion === servicioSeleccionado.id_asignacion || 
-        asig.unidad_clave === servicioSeleccionado.unidad_clave
-    );
-    }, [db?.asignaciones, servicioSeleccionado]);
-
-    const serviciosImssHoy = useMemo(() => {
-        if (!db || !db.servicios_imss) return [];
-
-        // 1. Obtenemos la fecha de hoy en un formato estándar (DD/MM/YYYY)
-       
-        const hoyCorta = new Date().toLocaleDateString('es-MX'); 
-
-        return db.servicios_imss.filter(servicio => {
-            if (!servicio.fecha) return false;
-
-            let fechaServicioNormalizada;
-            
-            try {
-                const d = new Date(servicio.fecha);
-                
-                fechaServicioNormalizada = !isNaN(d) ? d.toLocaleDateString('es-MX') : servicio.fecha;
-            } catch {
-                fechaServicioNormalizada = servicio.fecha;
+            if (response.success) {
+                alert(response.message);
             }
 
-            const hoy = new Date();
-            const opcionesLargas = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
-            const hoyTextoLargo = hoy.toLocaleDateString('es-MX', opcionesLargas);
+        } catch (error) {
+            console.error(error);
 
-            return (
-                fechaServicioNormalizada === hoyCorta || 
-                servicio.fecha.toString().toLowerCase() === hoyTextoLargo.toLowerCase()
-            );
-        });
-    }, [db]);
-    
-  const manejarCambioSolicitante = (e) => {
-     const nombreSeleccionado = e.target.value;
-     const encontrado = listaSolicitantes.find(s => s.nombre_solicitante === nombreSeleccionado);        
-     if (encontrado) {
-        setDatosSolicitante({
-            nombre: encontrado.nombre_solicitante,
-            telefono: encontrado.telefono, 
-            id: encontrado.id_solicitante
-        });
-        } else {
-            setDatosSolicitante({ nombre: '', telefono: '', id: '' });
+            alert(
+                error.message || 'Error al registrar servicio'
+            )
+        } finally {
+            setCargando(false);
+            limpiarCampos();
+            cargarDatosImss();
+            cargarServiciosImss();
         }
-  }; 
-
-  const manejarCambiofecha = (e) => {
-    const fechaSeleccionada = e.target.value;
-    setFechaNacimiento(fechaSeleccionada);
-    if (fechaSeleccionada){
-        const hoy = new Date();
-        const cumple = new Date(fechaSeleccionada);
-        let edad = hoy.getFullYear() - cumple.getFullYear();
-        const m = hoy.getMonth() - cumple.getMonth();
-        
-        if (m < 0 || (m === 0 &&  hoy.getDate() < cumple.getDate())) {
-            edad--;
-        }
-        setEdadPaciente(edad >= 0 ? edad : '');
-    }else {
-        setEdadPaciente('');
-    }
-  }
-
-  const folioSugerido = useMemo(() => {
-    if (!db || !db.servicios_imss || !Array.isArray(db.servicios_imss)){
-        return "IMSS-2026-0001";
-    }
-
-    const numeros = db.servicios_imss.map(item => {
-        const valorFolio = item.folio_imss ? String(item.folio_imss) : "";
-        const partes = valorFolio.split('-');
-        const ultimoSegmento = partes[partes.length - 1];
-        const numero = parseInt(ultimoSegmento, 10);
-        
-        return isNaN(numero) ? 0 : numero;
-    });
-
-    const maximoActual = numeros.length> 0 ? Math.max(...numeros): 0;
-    const siguiente = (maximoActual + 1).toString().padStart(4, '0');
-    return `IMSS-2026-${siguiente}`;
-  }, [db]);
-
-  const sugerenciasFiltradas = useMemo(() => {
-    if (!lugarOrigen || lugarOrigen.length < 2) return [];
-    
-    return catalogoHospital.filter(hosp => 
-        hosp.nombre_hospital?.toLowerCase().includes(lugarOrigen.toLowerCase())
-    ).slice(0, 6); // Solo mostramos las primeras 6 coincidencias
-  }, [lugarOrigen, catalogoHospital]);
-
-  const sugerenciasDestino = useMemo(() => {
-    if (!lugarDestino || lugarDestino.length < 2) return [];
-    return catalogoHospital.filter(hosp => 
-        hosp?.nombre_hospital?.toLowerCase().includes(lugarDestino.toLowerCase())
-    ).slice(0, 6);
-}, [lugarDestino, catalogoHospital]);
-  
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setHora(new Date().toLocaleTimeString());
-    }, 1000);
-
-
-    const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
-    fetch(URL_API)
-      .then(res => res.json())
-      .then(data => {
-        setDb(data);
-        const imss= data.servicios_imss || [];
-        const privados = data.servicios_privados || [];
-        const eventos = data.programados || [];
-        const solicitantes = data.solicitantes ||[];
-        setListaSolicitantes(solicitantes);
-        const servicios = data.servicios_cat || [];
-        setListaServicios (servicios);
-        const hospitales = data.hospitales_cat ||[];
-        setCatalogoHospital (hospitales);
-        const combinados = [
-          ...imss.map(s => ({ ...s, tipo: 'IMSS'})),
-          ...privados.map(s => ({ ...s, tipo: 'Privados'})),
-          ...eventos.map(s => ({ ...s, tipo: 'Evento'}))
-        ];
-        setServiciosHoy(combinados);
-        setCargando(false);
-        console.log("Conexión exitosa:", data);        
-      })
-      .catch(err => {
-        console.error("Error de conexion:", err);
-        setCargando(false);
-      });
-
-    const intervalo = setInterval(() => {
-        refrescarDatos();
-    }, 20000); 
-
-    return () => {
-      clearInterval(timer);
-      clearInterval(intervalo);
     };
 
-  }, [refrescarDatos]);
+    
+    const obtenerFechaHoraServicio = (fechaCreacion, hora) => {
+        if (!fechaCreacion || !hora) return null;
+
+        const fecha = new Date(fechaCreacion);
+
+        if (isNaN(fecha.getTime())) {
+            return null;
+        }
+
+        const [horas, minutos, segundos] = hora.split(':').map(Number);
+
+        fecha.setHours(
+            horas,
+            minutos,
+            segundos || 0,
+            0
+        );
+
+        return fecha;
+    };
+
+    const obtenerGuardiaActual = () => {
+        const ahora = new Date();
+
+        const inicioGuardia = new Date(ahora);
+        inicioGuardia.setHours(7, 0, 0, 0);
+
+        
+        if (ahora < inicioGuardia) {
+            inicioGuardia.setDate(
+                inicioGuardia.getDate() - 1
+            );
+        }
+
+        const finGuardia = new Date(inicioGuardia);
+
+        finGuardia.setDate(
+            finGuardia.getDate() + 1
+        );
+
+        return {
+            inicio: inicioGuardia,
+            fin: finGuardia
+        };
+    };
+
+    const estadosActivos = [
+        'NUEVO',
+        'ASIGNADO',
+        'EN_CAMINO',
+        'EN_SITIO',
+        'EN_TRASLADO',
+        'EN_DESTINO',
+        'EN_TRASLADO',
+        'EN_SITIO',
+        'EN_BASE'
+    ];
+
+    const estadosInactivos = [
+        'FIN_SERVICIO',
+        'CANCELADO'
+    ];
+
+    const serviciosVisibles = useMemo(() => {
+        
+        if (!serviciosImss || serviciosImss.length === 0) {
+            return [];
+        }
+
+        const { inicio, fin} = obtenerGuardiaActual();
+
+        const folioBuscado = filtroFolio.trim().toLowerCase();
+        
+        return serviciosImss.filter((servicio) => {
+
+            if (folioBuscado) {
+                return String(servicio.folio || '')
+                    .toLowerCase()
+                    .includes(folioBuscado);
+            }
+
+            const estatus = String(
+                servicio.estatus_servicio || ''
+            ).toUpperCase();
+
+            const esActivo = estadosActivos.includes(estatus);
+
+            const esInactivo = estadosInactivos.includes(estatus);
+
+            if (filtroFecha === 'GUARDIA_ACTUAL') {
+
+                if (esActivo) {
+                    return filtroEstatus === 'TODOS' ||
+                            filtroEstatus === estatus;
+                }
+
+                if (esInactivo) {
+
+                    const fechaActivacion =
+                        obtenerFechaHoraServicio(
+                            servicio.fecha_creacion,
+                            servicio.h_activacion
+                        );
+                    
+                    if (!fechaActivacion) {
+                        return false;
+                    }
+
+                    const perteneceGuardiaActual = 
+                        fechaActivacion >= inicio &&
+                        fechaActivacion < fin;
+
+                    if (!perteneceGuardiaActual) {
+                        return false;
+                    }
+
+                    return filtroEstatus === 'TODOS' ||
+                            filtroEstatus === estatus;
+                }
+
+                return false;
+            }
+
+            const fechaSeleccionada = new Date(
+                `${filtroFecha}T00:00:00`
+            );
+
+            if (isNaN(fechaSeleccionada.getTime())) {
+                return false;
+            }
+
+            const diaSiguiente = new Date(
+                fechaSeleccionada
+            );
+
+            diaSiguiente.setDate(
+                diaSiguiente.getDate() + 1
+            );
+
+            const fechaServicio =
+                new Date(servicio.fecha_creacion);
+
+            if (isNaN(fechaServicio.getTime())) {
+                return false;
+            }
+
+            const perteneceFecha =
+                fechaServicio >= fechaSeleccionada &&
+                fechaServicio < diaSiguiente;
+
+            if (!perteneceFecha) {
+                return false;
+            }
+
+            if (
+                filtroEstatus !== 'TODOS' &&
+                estatus !== filtroEstatus
+            ) {
+                return false;
+            }
+
+            return true;
+
+        });
+    }, [serviciosImss, filtroEstatus, filtroFecha, filtroFolio]);
+
+    const fechasDisponibles = useMemo(() => {
+        if (!serviciosImss || serviciosImss.length === 0) {
+            return[];
+        }
+
+        const fechas = serviciosImss
+            .filter(servicio => servicio.fecha_creacion)
+            .map(servicio => {
+                const fecha = new Date(servicio.fecha_creacion);
+
+                if(isNaN(fecha.getTime())) {
+                    return null;
+                }
+
+                const año = fecha.getFullYear();
+                const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+                const dia = String(fecha.getDate()).padStart(2, '0');
+
+                return {
+                    valor: `${año}-${mes}-${dia}`,
+                    fecha: fecha
+                };
+            })
+            .filter(Boolean);
+        
+        const fechasUnicas = Array.from(
+            new Map(
+                fechas.map(item => [item.valor, item])
+            ).values()
+        );
+
+        fechasUnicas.sort(
+            (a, b) => b.fecha - a.fecha
+        );
+
+        return fechasUnicas;
+    }, [serviciosImss]);
+
+    
+    
+    const manejarCambioSolicitante = (e) => {
+        const idSeleccionado = e.target.value;
+        const encontrado = solicitantes.find(s => s.id_solicitante === idSeleccionado);        
+        if (encontrado) {
+            setDatosSolicitante({
+                nombre: encontrado.nombre,
+                telefono: encontrado.contacto, 
+                id: encontrado.id_solicitante
+            });
+
+            setFormData(prev => ({
+                ...prev,
+                id_solicitante: encontrado.id_solicitante
+            }));
+
+        } else {
+            setDatosSolicitante({ nombre: '', telefono: '', id: '' });
+
+            setFormData(prev => ({
+                ...prev,
+                id_solicitante: ''
+            }));
+        }
+    }; 
+
+    const manejarCambiofecha = (e) => {
+        const {name, value: fechaSeleccionada} = e.target;
+
+        let nuevaEdad = '';
+        
+        if (fechaSeleccionada){
+            const hoy = new Date();
+            const cumple = new Date(fechaSeleccionada);
+            let edad = hoy.getFullYear() - cumple.getFullYear();
+            const m = hoy.getMonth() - cumple.getMonth();
+            
+            if (m < 0 || (m === 0 &&  hoy.getDate() < cumple.getDate())) {
+                edad--;
+            }
+            nuevaEdad = edad >= 0 ? String(edad) : '';
+        }
+        setFormData(prev => ({
+            ...prev,
+            [name]: fechaSeleccionada,
+            edad: nuevaEdad
+        }));
+    };
+
+    const sugerenciasFiltradas = useMemo(() => {
+        if (!formData.hospital_origen_nombre || formData.hospital_origen_nombre.length < 2) return [];
+        
+        const resultados = hospitales.filter(hosp => 
+            hosp.nombre?.toLowerCase().includes(formData.hospital_origen_nombre.toLowerCase())
+        ).slice(0, 6); 
+
+        return resultados
+    }, [formData.hospital_origen_nombre, hospitales]);
+
+    
+
+    const sugerenciasDestino = useMemo(() => {
+        if (!formData.hospital_destino_nombre || formData.hospital_destino_nombre.length < 2) return [];
+        return hospitales.filter(hosp => 
+            hosp?.nombre?.toLowerCase().includes(formData.hospital_destino_nombre.toLowerCase())
+        ).slice(0, 6);
+    }, [formData.hospital_destino_nombre, hospitales]);
+  
+ 
+ 
+    const cargarDatosImss = async () =>{
+
+        try {
+            const data = await getImss();
+
+            if(data.success) {
+                setDatosImss(data.datos_imss);
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    const cargarSolicitantes = async () =>{
+
+        try {
+            const data = await getImss();
+
+            if(data.success) {
+                setSolicitantes(data.solicitantes);
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    const cargarHospitales = async () =>{
+
+        try {
+            const data = await getHospitales();
+
+            if(data.success) {
+                setHospitales(data.hospital);            
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    const cargarServicioPrestado = async () =>{        
+        try {
+            const data = await getServicios();
+
+            if(data.success){
+                setServicios(data.service);
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    const cargarServiciosImss = async () => {
+        try {
+            const data = await getserviciosImss();
+
+            if(data.success){
+                const soloImss = data.serviciosGen.filter(a => a.id_tipo_servicio === 2);
+                    
+                setServiciosImss(soloImss);
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    const cargarAsignacionUnidad = async () => {
+        try {
+            const data = await getAsignaciones();
+
+            if (data.success){
+
+                const activas = data.asignaciones.filter(a => a.activo === true)
+                setAsignacionUnidad(activas);
+            }
+        } catch (error) {
+            console.error(error)
+        }
+    };
+    
+
+    useEffect(() => {
+        const cargarTodo = async () => {
+            setCargando(true);
+            try{
+                await Promise.all([
+                    cargarDatosImss(),
+                    cargarSolicitantes(),
+                    cargarHospitales(),
+                    cargarServicioPrestado(),
+                    cargarServiciosImss(), 
+                    cargarAsignacionUnidad()
+                ]);
+            } catch (error) {
+                console.error('Error al cargar datos:', error);
+            } finally{
+                setCargando(false);
+            }
+        };
+        cargarTodo();
+
+        const intervalId = setInterval(() => {
+            cargarTodo();
+        }, 60000);
+
+        return () => clearInterval(intervalId);
+    }, []);   
+
+    useEffect(() => {
+        if(folioAutomatico) {
+            setFormData(prev => ({
+                ...prev,
+                folio: folioAutomatico
+            }));
+        }
+
+        if(fechaHoy) {
+            setFormData(prev => ({
+                ...prev,
+                fecha_creacion: fechaHoy
+            }));
+        }
+    }, [folioAutomatico, fechaHoy])
+
 
   return (
     <div className={`flex min-h-screen transition-colors duration-500 ${darkMode ? 'bg-[#050a18] text-white' : 'bg-white text-gray-900'}`}>
@@ -451,7 +613,7 @@ const FoliosImss = () => {
                     </button>
 
                     <div className="min-w-0">
-                    <h2 className={`text-lg sm:text-2xl md:text-3xl font-bold truncate ${darkMode ? 'text-white' : 'text-gray-950'}`}>Folios Imss</h2>
+                    <h2 className={`text-lg sm:text-2xl md:text-3xl font-bold truncate ${darkMode ? 'text-white' : 'text-gray-950'}`}>Servicios IMSS</h2>
                     <p className={`text-xs sm:text-sm ${darkMode ? 'text-gray-200' : 'text-gray-950'}`}>Gestión de traslados institucionales</p>
                     </div>  
                 </div>
@@ -475,7 +637,10 @@ const FoliosImss = () => {
                     : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]'}`} 
                     />
                     <div className="min-w-0">
-                        <p className="text-gray-400 text-sm">Módulo de Imss Operativo</p>
+                        <p className={`text-xs sm:text-sm 
+                            ${darkMode ? 'text-gray-200' : 'text-gray-950'}`}>
+                            {cargando ? 'Conectando con la base de datos...' : 'Modulo IMSS operativo'}    
+                        </p>
                     </div>
                 </div>
 
@@ -489,8 +654,8 @@ const FoliosImss = () => {
                         className="p-6 cursor-pointer flex justify-between items-center hover:bg-gray-500/5 transition-colors"
                     >
                         <div>
-                            <h4 className={`text-lg font-bold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                                NUEVA SOLICITUD DE ESTADO
+                            <h4 className={`text-lg font-bold ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                                Nueva solicitud de IMSS
                             </h4>
                         </div>                        
                         {/* Icono de flecha que rota según el estado */}
@@ -523,32 +688,33 @@ const FoliosImss = () => {
                                         
                                         {/* Ejemplo de Input compactado */}
                                         <div className="flex flex-col gap-1">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Folio sugerido
-                                        </label>
-                                        <input 
-                                            disabled
-                                            value={folioSugerido}
-                                            className={`px-2 py-1.5 text-xs rounded-md border transition-all ${
-                                            darkMode 
-                                            ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}
-                                        />
+                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                Folio sugerido
+                                            </label>
+                                            <input 
+                                                name='folio'
+                                                disabled
+                                                value={formData.folio || folioAutomatico}
+                                                className={`px-2 py-1.5 text-xs rounded-md border transition-all ${
+                                                darkMode 
+                                                ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
+                                                }`}
+                                            />
                                         </div>
 
                                         {/* Fecha de solicitud */}
                                         <div className="flex flex-col gap-1">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'
-                                        }`}>
-                                            Fecha de solicitud
-                                        </label>
-                                        <input
-                                            readOnly
-                                            value={fechaHoy}
-                                            className={`px-2 py-1.5 text-xs rounded-md border outline-nine ${
-                                                darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}                                
-                                        />
+                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'
+                                            }`}>
+                                                Fecha de solicitud
+                                            </label>
+                                            <input
+                                                readOnly
+                                                value={formData.fecha_creacion}
+                                                className={`px-2 py-1.5 text-xs rounded-md border outline-nine ${
+                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
+                                                }`}                                
+                                            />
                                         </div>
                                         
                                         {/*Solicitante Personalizado*/}
@@ -579,18 +745,18 @@ const FoliosImss = () => {
                                                     }`}>
                                                         {/* Lista de solicitantes existentes */}
                                                         <div className="max-h-40 overflow-y-auto">
-                                                            {listaSolicitantes.map((item, index) => (
+                                                            {solicitantes.map((item, index) => (
                                                                 <div 
                                                                     key={index}
                                                                     onClick={() => {
-                                                                        manejarCambioSolicitante({ target: { value: item.nombre_solicitante } });
+                                                                        manejarCambioSolicitante({ target: { value: item.id_solicitante} });
                                                                         setMenuSolicitante(false);
                                                                     }}
                                                                     className={`px-3 py-2 text-xs cursor-pointer transition-colors ${
                                                                         darkMode ? 'text-gray-300 hover:bg-gray-800' : 'text-gray-700 hover:bg-blue-50'
                                                                     }`}
                                                                 >
-                                                                    {item.nombre_solicitante}
+                                                                    {item.nombre}
                                                                 </div>
                                                             ))}
                                                         </div>
@@ -636,8 +802,9 @@ const FoliosImss = () => {
                                             Nombre del receptor
                                         </label>
                                         <input
-                                            value={NombreReceptor || ''}
-                                            onChange={(e) => setNombreReceptor(e.target.value)}
+                                            name='nombre_receptor'
+                                            value={formData.nombre_receptor}
+                                            onChange={handleChange}
                                             placeholder="Nombre del receptor"
                                             className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
                                             darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
@@ -650,8 +817,10 @@ const FoliosImss = () => {
                                             Contacto Receptor
                                         </label>
                                         <input
-                                            value={ContactoRecept || ''}
-                                            onChange={(e) => setContactoRecept(e.target.value)}
+                                            
+                                            name='contacto_receptor' 
+                                            value={formData.contacto_receptor}
+                                            onChange={handleChange}
                                             placeholder="Contacto Receptor"
                                             className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
                                             darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
@@ -664,8 +833,9 @@ const FoliosImss = () => {
                                             Código de Aceptación
                                         </label>
                                         <input 
-                                            value={aceptacion || ''}
-                                            onChange={(e) => setAceptacion(e.target.value)}
+                                            name='codigo'
+                                            value={formData.codigo}
+                                            onChange={handleChange}
                                             placeholder="Codigo"
                                             className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
                                             darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
@@ -695,8 +865,9 @@ const FoliosImss = () => {
                                                 Nombre del Paciente
                                             </label>
                                             <input
-                                                value={nombre || ''}
-                                                onChange={(e) => setNombre(e.target.value)} 
+                                                name='nombre_paciente'
+                                                value={formData.nombre_paciente}
+                                                onChange={handleChange} 
                                                 type="text"
                                                 placeholder="Nombre Completo del Paciente"
                                                 className={`px-3 py-2 text-xs rounded-md border transition-all outline-none ${
@@ -715,7 +886,8 @@ const FoliosImss = () => {
                                                 </label>
                                                 <input 
                                                     type="date"
-                                                    value={fechaNacimiento}
+                                                    name='fecha_nacimiento'
+                                                    value={formData.fecha_nacimiento}
                                                     onChange={manejarCambiofecha}
                                                     className={`px-3 py-2 text-xs rounded-md border transition-all outline-none w-full ${
                                                         darkMode 
@@ -732,8 +904,9 @@ const FoliosImss = () => {
                                                 <input 
                                                     type="text"
                                                     readOnly
-                                                    value={edadPaciente ? `${edadPaciente} años` : ''}
-                                                    onChange={(e) => setEdadPaciente(e.target.value)}
+                                                    name='edad'
+                                                    value={formData.edad ? `${formData.edad} años` : ''}
+                                                    onChange={handleChange}
                                                     placeholder="Automático"
                                                     className={`px-3 py-2 text-xs rounded-md border transition-all outline-none w-full ${
                                                         darkMode 
@@ -751,8 +924,9 @@ const FoliosImss = () => {
                                                     NSS
                                                 </label>
                                                 <input 
-                                                    value={numeross || ''}
-                                                    onChange={(e) => setNumeroSs(e.target.value)}
+                                                    name='numero_seguridad'
+                                                    value={formData.numero_seguridad}
+                                                    onChange={handleChange}
                                                     type="text"
                                                     placeholder="Número de Seguridad Social"
                                                     className={`px-3 py-2 text-xs rounded-md border transition-all outline-none w-full ${
@@ -766,8 +940,9 @@ const FoliosImss = () => {
                                                     Habitación / Cama
                                                 </label>
                                                 <input
-                                                    value={CamaHab || ''} 
-                                                    onChange={(e) => setCamaHab(e.target.value)}
+                                                    name='habitacion'
+                                                    value={formData.habitacion} 
+                                                    onChange={handleChange}
                                                     type="text"
                                                     placeholder="Habitación / Cama"
                                                     className={`px-3 py-2 text-xs rounded-md border transition-all outline-none w-full ${
@@ -783,8 +958,9 @@ const FoliosImss = () => {
                                                 Diagnóstico del Paciente
                                             </label>
                                             <input 
-                                                value={Diagnostico || ''}
-                                                onChange={(e) => setDiagnostico(e.target.value)}
+                                                name='diagnostico'
+                                                value={formData.diagnostico}
+                                                onChange={handleChange}
                                                 type="text"
                                                 placeholder="Diagnóstico"
                                                 className={`px-3 py-2 text-xs rounded-md border transition-all outline-none ${
@@ -799,8 +975,9 @@ const FoliosImss = () => {
                                                 Notas
                                             </label>
                                             <textarea
-                                                value={NotaPac || ''}
-                                                onChange={(e) => setNotaPac(e.target.value)}
+                                                name='observaciones'
+                                                value={formData.observaciones}
+                                                onChange={handleChange}
                                                 rows="3"
                                                 placeholder="Observaciones adicionales"
                                                 className={`px-3 py-2 text-xs rounded-md border transition-all outline-none resize-none ${
@@ -827,35 +1004,48 @@ const FoliosImss = () => {
                                         
                                         {/* Input Origen */}
                                         <div className="flex flex-col gap-1 relative">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Origen
-                                        </label>
-                                        <input
-                                            value={lugarOrigen || ''}
-                                            onChange={(e) => {
-                                                setLugarOrigen(e.target.value);
-                                                setSugerenciasOrig(true);
-                                            }}
-                                            onFocus={() => setSugerenciasOrig(true)}
-                                            onBlur={() => setTimeout(() => setSugerenciasOrig(false), 200)}
-                                            type="text"
-                                            placeholder="Hospital de origen"
-                                            className={`px-2 py-1.5 text-xs rounded-md border transition-all outline-none${
-                                            darkMode 
-                                            ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}
-                                        />
+                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                Origen
+                                            </label>
+                                            <input
+                                                name='hospital_origen_nombre'
+                                                value={formData.hospital_origen_nombre || ''}
+                                                onChange={(e) => {
+                                                    handleChange(e);
+                                                    setFormData(prev => ({...prev, hospital_origen: ''}))
+                                                    setSugerenciasOrig(true);
+                                                }}
+                                                onFocus={() => setSugerenciasOrig(true)}
+                                                onBlur={() => setSugerenciasOrig(false)}
+                                                type="text"
+                                                placeholder="Hospital de origen"
+                                                className={`px-2 py-1.5 text-xs rounded-md border transition-all outline-none${
+                                                darkMode 
+                                                ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
+                                                }`}
+                                            />
                                             {SugerenciasOrig && sugerenciasFiltradas.length > 0 && (
                                                 <ul className={`absolute top-[100%] left-0 w-full mt-1 z-[100] rounded-md shadow-2xl border overflow-hidden ${
                                                     darkMode ? 'bg-[#1e293b] border-gray-700' : 'bg-white border-gray-200'
                                                 }`}>
                                                     {sugerenciasFiltradas.map((hosp, index) => (
                                                         <li 
-                                                            key={index}
-                                                            onClick={() =>{
-                                                                setLugarOrigen(hosp.nombre_hospital);
-                                                                setIdOrigen(hosp.id_hospital)
-                                                                setSugerenciasOrig(false);
+                                                            key={hosp.id_hospital || index}
+                                                            onMouseDown={(e) =>{
+                                                                e.preventDefault();
+
+                                                                const nuevoId = hosp.id_hospital;
+                                                                const nuevoNombre = hosp.nombre
+
+                                                                setFormData(prev => ({
+                                                                    ...prev,
+                                                                    hospital_origen_nombre: nuevoNombre,
+                                                                    hospital_origen: nuevoId
+                                                                }));
+
+                                                                setSugerenciasOrig(false);     
+
+                                                                console.log('id_hospital_org:', formData.hospital_origen)                                                           
                                                             }}
                                                             className={`px-3 py-2 text-[11px] cursor-pointer transition-colors ${
                                                                     darkMode 
@@ -863,7 +1053,7 @@ const FoliosImss = () => {
                                                                     : 'hover:bg-blue-50 text-slate-700 border-b border-gray-100'
                                                                 } last:border-none`}
                                                         >
-                                                            <div className="font-bold">{hosp.nombre_hospital}</div>
+                                                            <div className="font-bold">{hosp.nombre}</div>
                                                         </li>
                                                     ))}
                                                 </ul>
@@ -876,13 +1066,15 @@ const FoliosImss = () => {
                                             Destino
                                         </label>
                                         <input
-                                            value={lugarDestino || ''}
+                                            name='hospital_destino_nombre'
+                                            value={formData.hospital_destino_nombre || ''}
                                             onChange={(e) => {
-                                                setLugarDestino(e.target.value);
-                                                setSugerenciasDest(true);
+                                                handleChange(e);
+                                                setFormData(prev => ({...prev, hospital_destino: ''}));
+                                                setSugerenciasOrig(true);
                                             }}
                                             onFocus={() => setSugerenciasDest(true)}
-                                            onBlur={() => setTimeout(() => setSugerenciasDest(false), 200)}
+                                            onBlur={() => setSugerenciasDest(false)}
                                             type="text"
                                             placeholder="Hospital de destino"
                                             className={`px-2 py-1.5 text-xs rounded-md border transition-all outline-none${
@@ -896,11 +1088,20 @@ const FoliosImss = () => {
                                                 }`}>
                                                     {sugerenciasDestino.map((hosp, index) => (
                                                         <li 
-                                                            key={index}
-                                                            onClick={() =>{
-                                                                setLugarDestino(hosp.nombre_hospital);
-                                                                setIdDestino(hosp.id_hospital)
-                                                                setSugerenciasDest(false);
+                                                            key={hosp.id_hospital || index}
+                                                            onMouseDown={(e) =>{
+                                                                e.preventDefault();
+
+                                                                const nuevoIdDes = hosp.id_hospital;
+                                                                const nuevoNombreDes = hosp.nombre
+
+                                                                setFormData(prev => ({
+                                                                    ...prev,
+                                                                    hospital_destino_nombre: nuevoNombreDes,
+                                                                    hospital_destino: nuevoIdDes
+                                                                }));
+                                                                console.log('id_hospital_org:', formData.hospital_destino)  
+                                                                setSugerenciasOrig(false);                                                                
                                                             }}
                                                             className={`px-3 py-2 text-[11px] cursor-pointer transition-colors ${
                                                                     darkMode 
@@ -908,7 +1109,7 @@ const FoliosImss = () => {
                                                                     : 'hover:bg-blue-50 text-slate-700 border-b border-gray-100'
                                                                 } last:border-none`}
                                                         >
-                                                            <div className="font-bold">{hosp.nombre_hospital}</div>
+                                                            <div className="font-bold">{hosp.nombre}</div>
                                                         </li>
                                                     ))}
                                                 </ul>
@@ -917,31 +1118,41 @@ const FoliosImss = () => {
                                         
                                         {/*Tipo de Servicio IMSS*/}
                                         <div className="flex flex-col gap-1">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Tipo de Servicio
-                                        </label>
-                                            <select 
-                                                value={tipoServicio || ''}
+                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                Tipo de Servicio
+                                            </label>
+                                            <select
+                                                name='id_servicio_prestado'
+                                                value={formData.id_servicio_prestado}
                                                 onChange={(e) => {
-                                                    const nombreSeleccionado = e.target.value;
-                                                    setTipoServicio(nombreSeleccionado);
-                                                    
-                                                    // Buscamos el objeto completo en la lista original para extraer su ID
-                                                    const servicioEncontrado = listaServicios.find(item => item.nombre_servicio === nombreSeleccionado);
-                                                    if (servicioEncontrado) {
-                                                        setIdServicio(servicioEncontrado.id_servicio); // Asegúrate de tener este estado definido
-                                                    }
-                                                }}
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all ${
-                                                darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}>
-                                                <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                    {cargando ? 'Cargando...' : 'Seleccionar Servicio...'}</option> 
+                                                    const id = e.target.value;
+                                                    const serv = servicios.find(s => s.id_servicio_prestado == id);
 
-                                                     {listaServicios.filter(item => item.institucion_servicio === 'IMSS')
-                                                     .map((item, index) => (
-                                                    <option key={index} value={item.nombre_servicio || item } className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                        {item.nombre_servicio}
+                                                    setFormData(prev => ({
+                                                        ...prev,
+                                                        id_servicio_prestado: id,
+                                                        nombre_servicio_prestado: serv ? serv.nombre : ''
+                                                    }));
+                                                }}
+                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all
+                                                     ${darkMode 
+                                                            ? 'border-gray-700 text-white' 
+                                                            : 'bg-white border-gray-300 text-gray-800'}`}
+                                            >
+                                                <option 
+                                                    value="" 
+                                                    className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                                                    {cargando ? 'Cargando...' : 'Seleccionar Servicio...'}
+                                                </option> 
+
+                                                     {servicios.filter(e => e.id_tipo_servicio === 2)
+                                                     .map((serv) => (
+                                                    <option 
+                                                        key={serv.id_servicio_prestado} 
+                                                        value={serv.id_servicio_prestado} 
+                                                        className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}
+                                                    >
+                                                        {serv.nombre}
                                                     </option>
                                                 ))}
                                             </select>                                 
@@ -949,15 +1160,18 @@ const FoliosImss = () => {
 
                                         {/*Lista de traslados*/}
                                         <div className="flex flex-col gap-1">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Tipo de Traslado
-                                        </label>
+                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                Tipo de Traslado
+                                            </label>
                                             <select
-                                                value={traslado}
-                                                onChange={(e) => setTraslado(e.target.value)}
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all ${
-                                                darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}>
+                                                name='tipo_traslado'
+                                                value={formData.tipo_traslado}
+                                                onChange={handleChange}
+                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all
+                                                     ${darkMode 
+                                                            ? 'border-gray-700 text-white' 
+                                                            : 'bg-white border-gray-300 text-gray-800'}`}
+                                            >
                                                 <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
                                                     {cargando ? 'Cargando...' : 'Seleccionar Traslado...'}</option>
                                                 {Traslados_Tipos.map((opcion, index) => (
@@ -976,11 +1190,14 @@ const FoliosImss = () => {
                                                     Prioridad
                                                 </label>
                                                     <select
-                                                        value={prioridadSelec || ''}
-                                                        onChange={(e) => setPrioridadSelect(e.target.value)}  
-                                                        className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all ${
-                                                        darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                                    }`}>
+                                                        name='prioridad'
+                                                        value={formData.prioridad}
+                                                        onChange={handleChange}  
+                                                        className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all
+                                                            ${darkMode 
+                                                                ? 'border-gray-700 text-white' 
+                                                                : 'bg-white border-gray-300 text-gray-800'}`}    
+                                                    >
                                                         <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
                                                             {cargando ? 'Cargando...' : 'Seleccionar Prioridad...'}</option>
                                                         {Prioridad.map((opcion, index) => (
@@ -993,7 +1210,9 @@ const FoliosImss = () => {
                                             {/*Boton Siguiente*/}
                                             <div className="w-full md:w-auto md:flex-srink-0">
                                                 <button className={`flex items-center justify-center gap-3 w-full p-1.5 rounded-xl transition-all duration-300 group cursor-pointer
-                                                    ${darkMode ? 'text-white bg-blue-900 hover:bg-blue-800' : 'text-white bg-slate-700 hover:bg-slate-500'}`}
+                                                    ${darkMode 
+                                                        ? 'text-white bg-blue-900 hover:bg-blue-800' 
+                                                        : 'text-white bg-slate-700 hover:bg-slate-500'}`}
                                                     onClick={() => {
                                                                     setIsEstadoOpen(true);
                                                                     setMenuSolicitante(false);
@@ -1016,12 +1235,19 @@ const FoliosImss = () => {
                 }`}>
                     <h4 className={`text-lg font-bold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>Folios en Seguimiento</h4>
                     <div className="flex flex-wrap gap-4">
-                    {db?.servicios_imss && db.servicios_imss.filter(s => String(s.finalizado).toUpperCase() !== 'TRUE').length > 0 ? (
-                        db.servicios_imss
-                            .filter(s => String(s.finalizado).toUpperCase() !== 'TRUE')
+                    {serviciosImss?.filter(s => {
+                        const estatus = String(s.estatus_servicio).toUpperCase();
+                        return estatus !== 'CANCELADO' && estatus !== 'FINALIZADO';
+                    }).length > 0 ? (
+                        
+                        serviciosImss
+                            .filter(s => {
+                                const estatus = String(s.estatus_servicio).toUpperCase();
+                                return estatus !== 'CANCELADO' && estatus !== 'FINALIZADO';
+                            }) 
                             .map((servicio) => (
-                                <CardSeguimiento 
-                                    key={servicio.id_imss} 
+                                <CardSeguimientoGen 
+                                    key={servicio.id_servicios} 
                                     servicio={servicio} 
                                     darkMode={darkMode} 
                                     onPress={(s, tipo) => abrirModalSeguimiento(s,tipo)}
@@ -1036,7 +1262,13 @@ const FoliosImss = () => {
                 </div>
 
                 <div className="mb-6">
-                    <h5 className={`text-xl font-bold text-center ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>Historial del dia</h5>
+                    <h5 className={`text-xl font-bold text-center 
+                        ${darkMode 
+                            ? 'text-gray-200' 
+                            : 'text-gray-800'}`}
+                    >
+                        Historial de servicios Imss
+                    </h5>
                 </div> 
 
                 {/* Sección de Historial de Folios */}
@@ -1044,73 +1276,198 @@ const FoliosImss = () => {
                     darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
                 }`}>
                     <div className="flex justify-between items-center mb-6">
-                      <div>
-                        <h4 className={`text-lg font-bold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>Servicios del Día</h4>
-                        <p className="text-gray-500 text-xs">Resumen operativo de los servicios registrados</p>
-                      </div>
+                        <div>
+                            <h4 className={`text-lg font-bold 
+                                ${darkMode 
+                                    ? 'text-gray-200' 
+                                    : 'text-gray-800'}`}
+                            >
+                                Servicios Imss
+                            </h4>
+                            <p className="text-gray-500 text-xs">
+                                Resumen operativo de los servicios registrados
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                        
+                            {/*Fecha Periodo*/}
+
+                            <div className="flex items-center gap-2">
+
+                                <label className={`text-xs font-semibold ${
+                                    darkMode
+                                        ? 'text-gray-300'
+                                        : 'text-gray-700'
+                                }`}>
+                                    Fecha:
+                                </label>
+
+                                <select
+                                    value={filtroFecha}
+                                    onChange={(e) =>
+                                        setFiltroFecha(e.target.value)
+                                    }
+                                    className={`px-3 py-2 rounded-xl text-sm border outline-none ${
+                                        darkMode
+                                            ? 'bg-gray-800 border-gray-700 text-white'
+                                            : 'bg-white border-gray-300 text-gray-800' 
+                                    }`}
+                                >
+                                    <option value="GUARDIA_ACTUAL">
+                                        Guardia actual
+                                    </option>
+
+                                    {fechasDisponibles.map((item) => (
+                                        <option
+                                            key={item.valor}
+                                            value={item.valor}
+                                        >
+                                            {item.fecha.toLocaleDateString('es-MX', {
+                                                day: '2-digit',
+                                                month: '2-digit',
+                                                year: 'numeric'
+                                            })}
+                                        </option>
+                                    ))}
+                                </select>
+
+                            </div>
+
+                            {/*Estatus*/}
+
+                            <div className="flex items-center gap-2">
+
+                                <label className={`text-xs font-semibold ${
+                                    darkMode
+                                        ? 'text-gray-300'
+                                        : 'text-gray-700' 
+                                }`}>
+                                    Estatus
+                                </label>
+
+                                <select
+                                    value={filtroEstatus}
+                                    onChange={(e) =>
+                                        setFiltroEstatus(e.target.value)
+                                    }
+                                    className={`px-3 py-2 rounded-xl text-sm border outline-none ${
+                                        darkMode
+                                            ? 'bg-gray-800 border-gray-700 text-white'
+                                            : 'bg-white border-gray-300 text-gray-800' 
+                                    }`}
+                                >
+                                    <option value="TODOS">
+                                        Todos
+                                    </option>
+
+                                    <option value="FINALIZADO">
+                                        Finalizado
+                                    </option>
+
+                                    <option value="CANCELADO">
+                                        Cancelado
+                                    </option>
+
+                                </select>
+                            </div>
+
+                            {/*Folio*/}
+
+                            <div className="flex items-center gap-2">
+                                
+                                <label
+                                    className={`text-xs font-simibold ${
+                                        darkMode
+                                            ? 'text-gray-300'
+                                            : 'text-gray-700'
+                                    }`}
+                                >
+                                    Folio:
+                                </label>
+
+                                <input
+                                    type='text'
+                                    value={filtroFolio}
+                                    onChange={(e) => setFiltroFolio(e.target.value)}
+                                    placeholder='Buscar folio...'
+                                    className={`px-3 py-2 rounded-xl text-sm border outline-none ${
+                                        darkMode
+                                            ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500'
+                                            : 'bg-white border-gray-300 text-gray-800 placeholder-gray-400'
+                                    }`}
+                                />
+                                </div>
+
+                        </div>                                
+
                     </div>
                 
                     <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
                         <table className="w-full text-left border-collapse min-w-[600px]"> 
-                        <thead>
-                            <tr className="text-gray-500 text-[10px] uppercase tracking-widest border-b border-gray-800">
-                            <th className="pb-4 font-bold px-2">Folio</th>
-                            <th className="pb-4 font-bold px-2">Paciente</th>
-                            <th className="pb-4 font-bold px-2">Origen / Destino</th>
-                            <th className="pb-4 font-bold px-2">Unidad</th>
-                            <th className="pb-4 font-bold px-2">Estatus</th>
-                            <th className="pb-4 font-bold text-right px-2">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-800/50">
-                            {serviciosImssHoy.length > 0 ? (
-                                serviciosImssHoy.map((item, index) => (
-                                    <tr key={index} className={`text-xs ${darkMode ? 'text-gray-300' : 'text-gray-600'} hover:bg-gray-500/5 transition-colors`}>
-                                        <td className="py-4 px-2 font-mono font-bold text-blue-500">
-                                            {item.folio_imss}
-                                        </td>
-                                        <td className="py-4 px-2">
-                                            <div className="font-bold text-sm">{item.paciente_nombre}</div>
-                                            <div className="opacity-60 text-[10px]">{item.paciente_nss}</div>
-                                        </td>
-                                        <td className="py-4 px-2">
-                                            <div className="flex items-center gap-2">
-                                                <span className="truncate max-w-[120px]">{item.hospital_origen}</span>
-                                                <MoveRight className="w-3 h-3 text-gray-500" />
-                                                <span className="truncate max-w-[120px]">{item.hospital_destino}</span>
-                                            </div>
-                                        </td>
-                                        <td className="py-4 px-2">
-                                            {/* Aquí podrías mostrar la unidad asignada si la tienes en los datos */}
-                                            <span className="px-2 py-1 rounded bg-gray-500/10 border border-gray-500/20">
-                                                {item.unidad_clave || 'Pendiente'}
-                                            </span>
-                                        </td>
-                                        <td className="py-4 px-2">
-                                            <span className={`px-2 py-1 rounded-full text-[10px] font-bold ${
-                                                item.estatus_clave === 'FINALIZADO' || item.estatus_clave === 'CANCELADO' ? 'bg-red-500/10 text-red-500' : 'bg-emerald-500/10 text-emerald-500 animate-pulse'
-                                            }`}>
-                                                {item.estatus_clave || 'ACTIVO'}
-                                            </span>
-                                        </td>
-                                        <td className="py-4 px-2 text-right">
-                                            <button title='Ver reporte' className="p-2 hover:bg-blue-500/10 rounded-lg transition-colors">
-                                                <FileText className="w-4 h-4 text-blue-400" />
-                                            </button>
-                                            <button className="p-2 hover:bg-rose-500/10 rounded-lg transition-all">
-                                                <PrinterCheck className="w-4 h-4 text-rose-400" />
-                                            </button>
+                            <thead>
+                                <tr className={`text-[10px] uppercase tracking-widest border-b border-gray-800 ${darkMode ? 'text-gray-300' : 'text-gray-950'}`}>
+                                <th className="pb-4 font-bold px-2">Folio</th>
+                                <th className="pb-4 font-bold px-2">Paciente</th>
+                                <th className="pb-4 font-bold px-2">Origen / Destino</th>
+                                <th className="pb-4 font-bold px-2">Unidad</th>
+                                <th className="pb-4 font-bold px-2">Estado</th>
+                                <th className="pb-4 font-bold text-right px-2">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-800/50">
+                                {serviciosVisibles.length > 0 ? (
+                                    serviciosVisibles.map((item, index) => (
+                                        <tr key={index} className={`text-xs ${darkMode ? 'text-gray-300' : 'text-gray-600'} hover:bg-gray-500/5 transition-colors`}>
+                                            <td className="py-4 px-2 font-mono font-bold text-blue-500">
+                                                {item.folio}
+                                            </td>
+                                            <td className="py-4 px-2">
+                                                <div className="font-bold text-sm">{item.paciente_nombre}</div>
+                                                {/*<div className="opacity-60 text-[10px]">{item.paciente_nss}</div>*/}
+                                            </td>
+                                            <td className="py-4 px-2">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="truncate max-w-[120px]">{item.hospital_origen}</span>
+                                                    <MoveRight className="w-3 h-3 text-gray-500" />
+                                                    <span className="truncate max-w-[120px]">{item.hospital_destino}</span>
+                                                </div>
+                                            </td>
+                                            <td className="py-4 px-2">
+                                                {/* Aquí podrías mostrar la unidad asignada si la tienes en los datos */}
+                                                <span className="px-2 py-1 rounded bg-gray-500/10 border border-gray-500/20">
+                                                    {item.clave_unidad || 'Pendiente'}
+                                                </span>
+                                            </td>
+                                            <td className="py-4 px-2">
+                                                <span className={`px-2 py-1 rounded-full text-[10px] font-bold ${
+                                                    item.estatus_servicio === 'FINALIZADO' || item.estatus_servicio === 'CANCELADO' ? 'bg-red-500/10 text-red-500' : 'bg-emerald-500/10 text-emerald-500 animate-pulse'
+                                                }`}>
+                                                    {item.estatus_servicio || 'ACTIVO'}
+                                                </span>
+                                            </td>
+                                            <td className="py-4 px-2 text-right">
+                                                <button 
+                                                    title='Ver reporte' 
+                                                    onClick={() => {
+                                                        setServicioSeleccionado(item)
+                                                        setReporteImss(true)
+                                                    }}
+                                                    className="p-2 hover:bg-blue-500/10 rounded-lg transition-colors"
+                                                >
+                                                    <FileText className="w-4 h-4 text-blue-400" />
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td colSpan="6" className="py-10 text-center text-gray-500 italic">
+                                            No se han registrado servicios el día de hoy.
                                         </td>
                                     </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan="6" className="py-10 text-center text-gray-500 italic">
-                                        No se han registrado servicios el día de hoy.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
+                                )}
+                            </tbody>
                         </table>
                     </div>
                 </div>
@@ -1119,64 +1476,45 @@ const FoliosImss = () => {
         <AgregarSolicitante isOpen={isModalOpen} 
             onClose={() => setIsModalOpen(false)} 
             darkMode={darkMode}
-            setLista={setListaSolicitantes}
-            datosCatalogo={listaServicios}
-            datosSolicitantes={listaSolicitantes}/>
+            cargarSol={cargarSolicitantes}
+        />
 
         <AgregarEstado isOpen={isEstadoOpen}
             onClose={() => setIsEstadoOpen(false)} 
             darkMode={darkMode}
-            setLista={setListaSolicitantes}
-            datosCatalogo={listaServicios}
-            datosSolicitantes={listaSolicitantes}
-            folioSugerido={folioSugerido}
-            prioridadSeleccionada={prioridadSelec}
-            nombrepaciente={nombre}
-            edadasignada={edadPaciente}
-            numeroSeguridad={numeross}
-            CamaAsignada={CamaHab}
-            DiagnosticoAsig={Diagnostico}
-            SeleccionServicio={tipoServicio}
-            seleccionTraslado={traslado}
-            CodigoAcept={aceptacion}
-            Origen={lugarOrigen}
-            Destino={lugarDestino}
-            Receptor={NombreReceptor}
-            nombreSol={datosSolicitante.nombre}
-            telsol={datosSolicitante.telefono}
-            notaspac={NotaPac}
-            Contactoreceptor={ContactoRecept}
-            FechaPaciente={fechaNacimiento}
-            Enviar={handleEnviarRegistro}/>    
+            formData={formData}
+            solicitanteData={datosSolicitante}
+            Enviar={handleEnviarRegistro}
+        />
+
+        <ReporteImss
+            isOpen={reporteImss}
+            onClose={() => setReporteImss(false)}
+            darkMode={darkMode}
+            servicioReporte={servicioSeleccionado}
+        />
 
             {tipoModalAbierto === 'MODAL_ASIGNAR' && (
                 <AsignarUnidad
-                    onClose={() => setIsEstadoOpen(false)} 
                     isOpen={true}
                     darkMode={darkMode}
                     servicio={servicioSeleccionado}
-                    listaAsignaciones={db?.asignaciones || []}
-                    listaPersonal={db?.personal || []}
-                    listaExtra={db?.extra || []}
+                    recargarDatos={cargarServiciosImss}
                     onClose={() => setTipoModalAbierto(null)}
                 />
             )} 
 
             {tipoModalAbierto === 'MODAL_TIEMPOS' && (
                 <Seguimiento
-                    onClose={() => setIsEstadoOpen(false)} 
                     isOpen={true}
                     darkMode={darkMode}
                     servicio={servicioSeleccionado}
-                    onSave={handleSaveSeguimiento}
-                    listaAsignaciones={db?.asignaciones || []}
-                    listaPersonal={db?.personal || []}
-                    listaExtra={db?.extra || []}
-                    listaHospitales={db?.hospitales_cat || []}
+                    recargarDatos={cargarServiciosImss}
+                    listaAsignaciones={asignacionUnidad}
+                    listaHospitales={hospitales}
                     onClose={() => setTipoModalAbierto(null)}
                 />
             )}
-
     </div>
   );
 };

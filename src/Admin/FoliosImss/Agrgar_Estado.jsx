@@ -5,10 +5,7 @@ import Imss from '../../Logos/IMSS-Logo.png';
 import { X, Ambulance, User, Clipboard, MapPin, MapPinCheckInside, Users, NotepadText, Bold, Check, Copy, File, Square} from 'lucide-react';
 
 
-const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido, 
-    prioridadSeleccionada, nombrepaciente, edadasignada, numeroSeguridad, 
-    CamaAsignada, DiagnosticoAsig, SeleccionServicio, seleccionTraslado, 
-    CodigoAcept, Origen, Destino, Receptor, nombreSol, telsol, notaspac, Contactoreceptor, FechaPaciente, Enviar}) => {
+const AgregarEstado = ({ isOpen, onClose, darkMode, formData, Enviar, solicitanteData}) => {
 
     const refImagen = useRef(null);
     const [copiando, setCopiando] = useState(false);
@@ -60,7 +57,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-start md:items-center justify-center p-2 md:p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-start md:items-center justify-center p-2 md:p-4 bg-slate-900/50 overflow-y-auto">
             
             <div className={`relative w-full max-w-full md:w-[1125px] h-auto md:h-[72vh] flex flex-col rounded-2xl shadow-2xl overflow-hidden border transition-all ${
                 darkMode ? 'bg-slate-900 border border-gray-800' : 'bg-white'
@@ -118,7 +115,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                         <span className={`font-bold uppercase text-[7px] ${ darkMode ?
                                             'text-gray-500' : 'text-white'}`}>Folio</span>
                                         <span className={`font-bold ${darkMode ? 'text-blue-600' : 'text-blue-400'}`}>
-                                            {folioSugerido || 'SOL-0000'}
+                                            {formData.folio || 'SOL-0000'}
                                         </span>
                                     </div>
 
@@ -131,7 +128,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                         <span className={`font-bold uppercase ${
                                             darkMode ? 'text-slate-900' : 'text-white'
                                         }`}>
-                                            {prioridadSeleccionada || 'NORMAL'}
+                                            {formData.prioridad || 'NORMAL'}
                                         </span>
                                     </div>
 
@@ -150,7 +147,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                 </div>
                             </div>
 
-                            <div className="hidden md:block flex-shrink-0 -ml-10 lg:-ml-18">
+                            <div className="hidden md:block flex-shrink-0 -ml-10 lg:-ml-12">
                                 <img
                                     src={Imss}
                                     alt="IMSS"
@@ -170,7 +167,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                 <p className={`text-[9px] md:text-sm font-bold leading-none md:mt-1 ${
                                     darkMode ? 'text-slate-800' : 'text-white'
                                 }`}>
-                                    {fechaActual} - {new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
+                                    {formData.fecha_creacion} - {new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
                                 </p>
                             </div>
                         </div>
@@ -213,7 +210,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold uppercase leading-tight ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                    {nombrepaciente || 'NO DEFINIDO'}
+                                                    {formData.nombre_paciente || 'NO DEFINIDO'}
                                                 </span>
                                             </div>
 
@@ -225,7 +222,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold ${
                                                 darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                    {edadasignada || '--'} <span className="text-[9px] font-medium text-gray-500">Años</span>
+                                                    {formData.edad || '--'} <span className="text-[9px] font-medium text-gray-500">Años</span>
                                                 </span>
                                             </div>
                                             
@@ -237,7 +234,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                        {numeroSeguridad || '0000-00-0000'}
+                                                        {formData.numero_seguridad || '0000-00-0000'}
                                                 </span>
                                             </div>
 
@@ -249,7 +246,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                    {CamaAsignada || '--'}
+                                                    {formData.habitacion || '--'}
                                                 </span>
                                             </div>
                                             {/*Diagnostico*/}
@@ -260,7 +257,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold uppercase ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                        {DiagnosticoAsig || 'NO DEFINIDO'}
+                                                        {formData.diagnostico || 'NO DEFINIDO'}
                                                 </span>
                                             </div>
                                         </div>
@@ -291,7 +288,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold uppercase ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                    {SeleccionServicio || 'NO DEFINIDO'}
+                                                    {formData.nombre_servicio_prestado || 'NO DEFINIDO'}
                                                 </span>
                                             </div>
 
@@ -303,7 +300,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold uppercase ${
                                                 darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                    {seleccionTraslado || 'NO DEFINIDO'} 
+                                                    {formData.tipo_traslado || 'NO DEFINIDO'} 
                                                 </span>
                                             </div>
                                             
@@ -315,7 +312,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold uppercase ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                        {CodigoAcept || '0000'}
+                                                        {formData.codigo || '0000'}
                                                 </span>
                                             </div>
 
@@ -331,7 +328,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold uppercase ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                        {Origen || '--'}
+                                                        {formData.hospital_origen_nombre || '--'}
                                                 </span>
                                                 
                                             </div>
@@ -347,7 +344,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold uppercase ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                        {Destino || '--'}
+                                                        {formData.hospital_destino_nombre || '--'}
                                                 </span>
                                             </div>
                                         </div>
@@ -378,7 +375,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold uppercase ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                    {nombreSol || 'NO DEFINIDO'}
+                                                    {solicitanteData.nombre || 'NO DEFINIDO'}
                                                 </span>
                                             </div>
 
@@ -390,7 +387,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                        {telsol || '00-0000-0000'}
+                                                        {solicitanteData.telefono || '00-0000-0000'}
                                                 </span>
                                             </div>
 
@@ -402,7 +399,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold uppercase ${
                                                 darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                    {Receptor || 'NO DEFINIDO'} 
+                                                    {formData.nombre_receptor || 'NO DEFINIDO'} 
                                                 </span>
                                             </div>
                                             
@@ -414,7 +411,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs font-bold uppercase ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                        {Contactoreceptor || '00-0000-0000'}
+                                                        {formData.contacto_receptor || '00-0000-0000'}
                                                 </span>
                                             </div>
                                         </div>
@@ -445,7 +442,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                                 <span className={`text-xs leading-normal whitespace-pre-wrap ${
                                                     darkMode ? 'text-white' : 'text-slate-900'
                                                 }`}>
-                                                    {notaspac || 'Sin observaciones registradas para este traslado.'}
+                                                    {formData.observaciones || 'Sin observaciones registradas para este traslado.'}
                                                 </span>
                                             </div>
                                         </div>
@@ -480,8 +477,8 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                             copiando 
                                 ? 'bg-green-500 text-white cursor-wait' 
                                 : darkMode 
-                                    ? 'bg-blue-600/20 text-blue-400 hover:bg-blue-600/30' 
-                                    : 'bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-600/20'
+                                    ? 'text-white bg-blue-900 hover:bg-blue-800' 
+                                    : 'text-white bg-slate-700 hover:bg-slate-500'
                         }`}
                     >
                         {copiando ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
@@ -490,8 +487,12 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
 
                     {/*Boton traslado*/}
                     <button 
-                        onClick={Enviar}
-                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-600/20 transition-all active:scale-95 cursor-pointer"
+                        onClick={() => {
+                            Enviar();
+                            onClose();
+                        }}
+                        className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer
+                             ${darkMode ? 'text-white bg-blue-900 hover:bg-blue-800' : 'text-white bg-slate-700 hover:bg-slate-500'}`}
                     >
                         Autorizar traslado
                     </button>
@@ -526,7 +527,7 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                     className="w-18 h-18 lg:w-28 h-28 object-contain -ml-1"
                                 />
                             </div>
-                            <h1 className="text-3xl font-black tracking-tight text-slate-900">
+                            <h1 className="text-2xl font-black tracking-tight text-slate-900">
                                 Terapia Móvil
                             </h1>
                             
@@ -536,8 +537,12 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                             <p className="text-[10px] font-bold text-gray-800 uppercase tracking-widest">
                                 Fecha y Hora de Activación:
                             </p>
-                            <p className= "text-lg font-bold text-slate-800" >                                                            
-                                {fechaActual} - {new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
+                            <p className="text-lg font-bold text-slate-800">                                                            
+                                {fechaActual}
+                            </p>
+
+                            <p className="text-lg font-bold text-slate-800">
+                                {new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
                             </p>
                         </div>
                     </div>                          
@@ -546,33 +551,36 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                         <div className="grid grid-cols-5 divide-x divide-slate-100">
                             <div className="p-5">
                                 <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Folio</p>
-                                <p className="text-sm font-black text-slate">{folioSugerido ? folioSugerido.replace(/^IMSS-/, '') : '---'}</p>
+                                <p className="text-sm font-black text-slate">{formData.folio?.replace('IMSS-', '')}</p>
                             </div>
                             <div className="p-5">
                                 <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Solicitante</p>
-                                <p className="text-sm font-black text-slate">{nombreSol}</p>
+                                <p className="text-sm font-black text-slate">{solicitanteData.nombre}</p>
                             </div>
                             <div className="p-5">
                                 <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Contacto</p>
-                                <p className="text-sm font-black text-slate">{telsol}</p>
+                                <p className="text-sm font-black text-slate">{solicitanteData.telefono}</p>
                             </div>
                             <div className="p-5">
                                 <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Receptor</p>
-                                <p className="text-sm font-black text-slate">{Receptor}</p>
+                                <p className="text-sm font-black text-slate">{formData.nombre_receptor}</p>
                             </div>
                             <div className="p-5">
                                 <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Contacto</p>
-                                <p className="text-sm font-black text-slate">{Contactoreceptor}</p>
+                                <p className="text-sm font-black text-slate">{formData.contacto_receptor}</p>
                             </div>
                         </div>
 
                         <div className="mt-8">
                             <div className="flex items-center gap-3 mb-2">
-                                <div className="w-1.5 h-6 rounded-full bg-[#6AB534]"  />
-                                    <Clipboard className= "w-6 h-6 text-[#003969]"/>
-                                    <h2 className= "text-sm font-bold uppercase tracking-widest text-slate">
-                                        Información del Servicio
-                                    </h2>
+                                <div className="w-1.5 h-6 rounded-full bg-[#6AB534]"/>
+
+                                <Clipboard className= "w-6 h-6 text-[#003969]"/>
+
+                                <h2 className= "text-sm font-bold uppercase tracking-widest text-slate">
+                                    Información del Servicio
+                                </h2>
+                                
                             </div>
                             
                             <div className="bg-slate-50/50 rounded-xl border border-slate-100 overflow-hidden">
@@ -580,35 +588,35 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                     <div className="p-5 bg-slate-100/50">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Tipo de Servicio</p>
                                         <p className="text-[13px] font-black text-slate-800 leading-tight uppercase">
-                                            {SeleccionServicio}
+                                            {formData.nombre_servicio_prestado}
                                         </p>
                                     </div>
 
                                     <div className="p-5 bg-slate-100/50">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Tipo de Traslado</p>
                                         <p className="text-[13px] font-black text-slate-800 uppercase">
-                                            {seleccionTraslado}
+                                            {formData.tipo_traslado}
                                         </p>
                                     </div>
 
                                     <div className="p-5 bg-slate-100/50">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Origen</p>
                                         <p className="text-[13px] font-black text-slate-800 leading-tight">
-                                            {Origen}
+                                            {formData.hospital_origen_nombre}
                                         </p>
                                     </div>
 
                                     <div className="p-5 bg-slate-100/50">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Destino</p>
                                         <p className="text-[13px] font-black text-slate-800 leading-tight">
-                                            {Destino}
+                                            {formData.hospital_destino_nombre}
                                         </p>
                                     </div>
 
                                     <div className="p-5 bg-slate-100/50">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Cód. Aceptación</p>
                                         <p className="text-sm font-black text-[#003969]">
-                                            {CodigoAcept}
+                                            {formData.codigo}
                                         </p>
                                     </div>
                                 </div>
@@ -629,49 +637,49 @@ const AgregarEstado = ({ isOpen, onClose, darkMode, folioSugerido,
                                     <div className="p-5">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Nombre del Paciente</p>
                                         <p className="text-sm font-black text-slate">
-                                            {nombrepaciente}
+                                            {formData.nombre_paciente}
                                         </p>
                                     </div>
 
                                     <div className="p-5">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Fecha de Nacimiento</p>
                                         <p className="text-sm font-black text-slate">
-                                            {FechaPaciente}
+                                            {formData.fecha_nacimiento}
                                         </p>
                                     </div>
 
                                     <div className="p-5">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Edad</p>
                                         <p className="text-sm font-black text-slate">
-                                            {edadasignada}
+                                            {formData.edad}
                                         </p>
                                     </div>
 
                                     <div className="p-5">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">NSS</p>
                                         <p className="text-[13px] font-black text-slate-800 leading-tight">
-                                            {numeroSeguridad}
+                                            {formData.numero_seguridad}
                                         </p>
                                     </div>
 
                                     <div className="p-5">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Habitacion / Cama</p>
                                         <p className="text-sm font-black text-slate">
-                                            {CamaAsignada}
+                                            {formData.habitacion}
                                         </p>
                                     </div>
 
-                                    <div className="p-5">
+                                    <div className="p-5 col-span-2">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Diagnostico</p>
                                         <p className="text-sm font-black text-slate">
-                                            {DiagnosticoAsig}
+                                            {formData.diagnostico}
                                         </p>
                                     </div>
 
-                                    <div className="p-5">
+                                    <div className="p-5 col-span-3">
                                         <p className="text-[9px] font-bold uppercase text-slate-900 mb-1 tracking-wider">Notas</p>
                                         <p className="text-sm font-black text-slate">
-                                            {notaspac}
+                                            {formData.observaciones}
                                         </p>
                                     </div>
                                 </div>

@@ -89,7 +89,7 @@ const EditarAseg = ({ isOpen, onClose, darkMode, aseguradoraEditar, recargarEdit
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
             <div className={`w-full max-w-md max-h-[90vh] flex flex-col rounded-3xl shadow-2xl overflow-hidden
                 ${darkMode ? 'bg-[#0b1120] border border-gray-800' : 'bg-white'}`}>
 
@@ -98,11 +98,11 @@ const EditarAseg = ({ isOpen, onClose, darkMode, aseguradoraEditar, recargarEdit
                 <div className={`px-6 py-4 border-b flex justify-between items-center shrink-0 
                     ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
                     <h2 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                        Registro de Nueva Aseguradora
+                        Edición de aseguradora
                     </h2>
 
                     <button onClick={CerrarYLimpiar} className="p-2 hover:bg-gray-500/20 rounded-full cursor-pointer">
-                        <X className="w-5 h-5 text-gray-400" />
+                        <X className={`w-5 h-5 ${darkMode ? 'text-white' : 'text-gray-900'}`}/>
                     </button>
                 </div>
 

@@ -1,21 +1,26 @@
 import { useEffect, useState } from "react";
 import { Ambulance } from "lucide-react";
-import { getUnidadesServicio } from "../services/dashboardService";
+import { getAsignaciones } from "../services/asignacionService";
 
 function KPIUnidades({ darkMode }) {
 
-    const [total, setTotal] = useState(0);
+    const [totalEnServicio, setTotalEnServicio] = useState(0);
 
     useEffect(() =>{
 
         async function cargar() {
 
             try {
-                const data = await getUnidadesServicio();
 
-                console.log(data);
+                const data = await getAsignaciones();
+                const lista = Array.isArray(data) ? data : (data.asignaciones || []);
 
-                setTotal(data.total);
+                const conteoEnservicio = lista.reduce((acc, item) => {
+                    return item.estatus === 'en_servicio' ? acc + 1 : acc;
+                },0);
+
+                setTotalEnServicio(conteoEnservicio);
+
 
             } catch (error) {
 
@@ -42,7 +47,7 @@ function KPIUnidades({ darkMode }) {
 
             <span className="truncate">
                 
-                {total}
+                {totalEnServicio}
 
                 <span className="hidden sm:inline ml-1">
                     Unidades en servicio

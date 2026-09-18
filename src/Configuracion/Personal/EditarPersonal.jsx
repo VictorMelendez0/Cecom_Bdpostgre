@@ -482,7 +482,7 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
     if(!isOpen) return null;
 
     return(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
             <div className={`w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl shadow-2xl overflow-hidden
                 ${darkMode ? 'bg-[#0b1120] border border-gray-800' : 'bg-white'}`}>
                     
@@ -490,13 +490,13 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                 <div className={`px-8 py-4 border-b flex justify-between items-center shrink-0 
                     ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
                         <h2 className={`text-xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                            Registro Nuevo Personal
+                            Edición datos personal
                         </h2>
                         <button onClick={(e) =>{
                             onClose();
 
                         }} className="p-2 hover:bg-gray-500/20 rounded-full cursor-pointer">
-                            <X className="w-5 h-5 text-gray-400" />
+                            <X className={`w-5 h-5 ${darkMode ? 'text-white' : 'text-gray-900'}`}/>
                         </button>
                 </div>
 
@@ -730,8 +730,7 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                                                                     e.preventDefault();
                                                                     EliminarImagen();
                                                                 }}
-                                                                className="absolute top-4 right-6 w-7 h-7 bg-black/70 hover:bg-gray-500 backdrop-blur-sm 
-                                                                border border-white/20 text-white shadow-lg rounded-full p-1 transition-all duration-200 hover:scale-110 cursor-pointer"
+                                                                className="absolute top-4 right-6 w-7 h-7 bg-black/70 hover:bg-gray-500 border border-white/20 text-white shadow-lg rounded-full p-1 transition-all duration-200 hover:scale-110 cursor-pointer"
                                                             >
                                                                 <X className="w-4 h-4"/>
                                                             </button>
@@ -778,9 +777,9 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                                         </label>
                                         <select name="estado_residencia" value={formData.estado_residencia} onChange={handleEstadoChange}
                                             className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
-                                            <option value="" disabled>Selecciones un estado</option> 
+                                            <option value="" disabled className={darkMode ? 'bg-[#111827] text-gray-200' : 'bg-white text-gray-900'}>Selecciones un estado</option> 
                                             {estados.map(estado => (
-                                                <option key={estado.id} value={estado.id}>{estado.nombre}</option>
+                                                <option key={estado.id} value={estado.id} className={darkMode ? 'bg-[#111827] text-gray-200' : 'bg-white text-gray-900'}>{estado.nombre}</option>
                                             ))}   
                                         </select>
                                     </div>
@@ -792,9 +791,9 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                                         <select name="municipio" value={formData.municipio} onChange={handleMunicipioChange}
                                             disabled={!formData.estado_residencia}
                                             className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
-                                                <option value="" disabled>Seleccione un municipio</option>
+                                                <option value="" disabled className={darkMode ? 'bg-[#111827] text-gray-200' : 'bg-white text-gray-900'}>Seleccione un municipio</option>
                                                 {municipios.map(m => (
-                                                    <option key={m.id} value={m.id}>{m.nombre}</option>
+                                                    <option key={m.id} value={m.id} className={darkMode ? 'bg-[#111827] text-gray-200' : 'bg-white text-gray-900'}>{m.nombre}</option>
                                                 ))}
                                             </select>
                                     </div>
@@ -816,9 +815,9 @@ const EditarPersonal = ({ isOpen, onClose, darkMode, personaEditar, recargarPers
                                         <select name="colonia" value={formData.colonia} onChange={handleChange}
                                             disabled={colonias.length === 0}
                                             className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}>
-                                            <option value="" disabled>{colonias.length === 0 ? 'Primero ingrese un CP' : 'Seleccione una colonia'}</option>
+                                            <option value="" disabled className={darkMode ? 'bg-[#111827] text-gray-200' : 'bg-white text-gray-900'}>{colonias.length === 0 ? 'Primero ingrese un CP' : 'Seleccione una colonia'}</option>
                                             {colonias.map(col => (
-                                                <option key={col.id} value={col.colonia}>{col.colonia} {col.tipo ? `(${col.tipo})` : ''}</option>
+                                                <option key={col.id} value={col.colonia} className={darkMode ? 'bg-[#111827] text-gray-200' : 'bg-white text-gray-900'}>{col.colonia} {col.tipo ? `(${col.tipo})` : ''}</option>
                                             ))}
                                             </select>
                                     </div>

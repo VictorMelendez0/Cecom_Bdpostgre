@@ -1,85 +1,159 @@
 import React, { useState, useEffect} from 'react';
-import { X, Clock, ClipboardList, Edit3, Save, AlertTriangle} from 'lucide-react';
+import { X, Clock, ClipboardList, Edit3, Save, AlertTriangle, FilePen} from 'lucide-react';
+import { cancelarServicioImss, finalizarServicioImss, getAuditorias, guardarTiempos } from '../../services/imssServices';
+import { getAsignaciones } from '../../services/asignacionService';
+import { guardarTiemposPrivados, modificarServiciosPrivados } from '../../services/privadosservice';
 
 const Traslados_Tipos = [
-    "Sencillo",
-    "Redondo"
+    "Local",
+    "Local-Foráneo",
+    "Foráneo-Local",
+    "Foráneo-Foráneo"
 ];
 
-const Prioridad = [
-    "Urgente",
-    "Inmediata",
-    "Código Infarto",
-    "Código mater",
-    "Progrmado"
+const prioridad_tras= [
+    "Verde",
+    "Amarilla",
+    "Rojo",
+    "Azul (reporgramado)"
 ];
 
-const SeguimientoPriv = ({ isOpen, onClose, servicio, darkMode, onSave, onFinalizar, listaAsignaciones, listaHospitales }) => {
-  if (!isOpen || !servicio) return null;
 
-const formatearParaInputTime = (valor) => {
-  if (!valor || valor === 'N/A' || valor === ' ') return '';
+const initialFormData = {
+  //Horas
+  h_activacion: '',
+  h_asignacon: '',
+  h_sal_base: '',
+  h_origen: '',
+  h_inicio: '',
+  h_destino: '',
+  h_regreso:'',
+  h_lleg_regreso: '',
+  h_llegada: '',
+  h_final: '',
 
-  let str = String(valor).trim();
+  //nota
+  nota: '',
 
-  // Si viene como ISO desde Google Sheets
-  if (str.includes('T')) {
-    const date = new Date(str);
+  //Modificar
+  prioridad: '',
+  tipo_traslado: '',
+  unidad: '',
+  origen: '',
+  destino: '',
 
-    if (!isNaN(date.getTime())) {
-      return date.toLocaleTimeString('es-MX', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-      });
-    }
-  }
-
-  // Si ya viene HH:mm
-  const formato24 = str.match(/^(\d{1,2}):(\d{2})$/);
-  if (formato24) {
-    return `${formato24[1].padStart(2, '0')}:${formato24[2]}`;
-  }
-
-  // Formato AM/PM
-  const match = str.match(/(\d{1,2}):(\d{2})\s*([ap]\.?\s*m\.?)?/i);
-
-  if (match) {
-    let horas = parseInt(match[1], 10);
-    const minutos = match[2];
-    const meridiano = match[3]?.toLowerCase();
-
-    if (meridiano) {
-      if (meridiano.includes('p') && horas < 12) horas += 12;
-      if (meridiano.includes('a') && horas === 12) horas = 0;
-    }
-
-    return `${horas.toString().padStart(2, '0')}:${minutos}`;
-  }
-
-  return '';
+  //cancelacion y finalizacion
+  motivo: '',
+  hora: '',
+  fecha_cierre: ''
 };
 
-const limpiarHoraSheets = (hora) => {
-  if (!hora || hora === ' ') return '';
+const SeguimientoPriv = ({ isOpen, onClose, servicio, darkMode, recargarDatos }) => {
 
-  const str = String(hora).trim();
+  const obtenerEstilos = (prio, darkMode) => {
+    switch (prio) {
+      case 'Verde': 
+        return{ 
+          badge: darkMode
+                    ? 'text-emerald-400 border-transparent'
+                    : 'bg-emerald-100/50 text-emerald-600 border-emerald-800/50',
+          dot: 'bg-emerald-500'
+        };
 
-  // Hora ISO de Google Sheets
-  if (str.includes('T')) {
-    const date = new Date(str);
+      case 'Amarilla':
+        return{ 
+          badge: darkMode
+                  ? 'text-amber-400 border-transparent'
+                  : 'bg-amber-100/50 text-amber-600 border-amber-800/50',
+          dot: 'bg-amber-500'
+        };
+      
+      case 'Rojo':
+        return {
+          badge: darkMode 
+                  ? 'text-rose-400 border-transparent' 
+                  : 'bg-rose-100/50 text-rose-600 border-rose-800/50',
+          dot: 'bg-rose-500'
+        };
 
-    if (!isNaN(date.getTime())) {
-      return date.toLocaleTimeString('es-MX', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-      });
+      case 'Azul (reporgramado)':
+        return {
+          badge: darkMode 
+                  ? 'text-blue-400 border-transparent' 
+                  : 'bg-blue-100/50 text-blue-600 border-blue-800/50',
+          dot: 'bg-blue-500'
+        };
+
+      default:
+        return {
+          badge: darkMode 
+                  ? 'bg-gray-800/50 text-gray-400 border-gray-700' 
+                  : 'bg-gray-100 text-gray-600 border-gray-200',
+          dot: 'bg-gray-400'
+        };
     }
-  }
+  };
 
-  return formatearParaInputTime(str);
-};
+  const formatearParaInputTime = (valor) => {
+    if (!valor || valor === 'N/A' || valor === ' ') return '';
+
+    let str = String(valor).trim();
+
+    if (str.includes('T')) {
+      const date = new Date(str);
+
+      if (!isNaN(date.getTime())) {
+        return date.toLocaleTimeString('es-MX', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        });
+      }
+    }
+
+    const formato24 = str.match(/^(\d{1,2}):(\d{2})$/);
+    if (formato24) {
+      return `${formato24[1].padStart(2, '0')}:${formato24[2]}`;
+    }
+
+    const match = str.match(/(\d{1,2}):(\d{2})\s*([ap]\.?\s*m\.?)?/i);
+
+    if (match) {
+      let horas = parseInt(match[1], 10);
+      const minutos = match[2];
+      const meridiano = match[3]?.toLowerCase();
+
+      if (meridiano) {
+        if (meridiano.includes('p') && horas < 12) horas += 12;
+        if (meridiano.includes('a') && horas === 12) horas = 0;
+      }
+
+      return `${horas.toString().padStart(2, '0')}:${minutos}`;
+    }
+
+    return '';
+  };
+
+  const limpiarHoraSheets = (hora) => {
+    if (!hora || hora === ' ') return '';
+
+    const str = String(hora).trim();
+
+    // Hora ISO de Google Sheets
+    if (str.includes('T')) {
+      const date = new Date(str);
+
+      if (!isNaN(date.getTime())) {
+        return date.toLocaleTimeString('es-MX', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        });
+      }
+    }
+
+    return formatearParaInputTime(str);
+  };
 
   const [llegadaOrigen, setLlegadaOrigen] = useState(formatearParaInputTime(servicio.h_origen));
   const [inicioTraslado, setInicioTraslado] = useState(formatearParaInputTime(servicio.h_inicio));
@@ -91,93 +165,125 @@ const limpiarHoraSheets = (hora) => {
   const [confirmandoFinalizacion, setConfirmandoFinalizacion] = useState(false);
   const idUsuario = localStorage.getItem("user_id") || "Usuario Invitado";
   const [unidadSeleccionada, setUnidadSeleccionada] = useState(null);
-  const [hospitalOrigenSeleccionado, setHospitalOrigenSeleccionado] = useState(null);
-  const [hospitalDestinoSeleccionado, setHospitalDestinoSeleccionado] = useState(null);
   const [idOrigen, setIdOrigen] = useState(servicio.id_hospital_origen || '');
   const [idDestino, setIdDestino] = useState(servicio.id_hospital_destino || '');
 
   
+  const [notaOriginal, setNotaOriginal] = useState("");
+
   const [isModifying, setIsModifying] = useState(false);
   const [modForm, setModForm] = useState({
     prioridad: servicio.prioridad || '',
     tipo_traslado: servicio.tipo_traslado || '',
-    unidad_clave: servicio.unidad_clave || '',
-    hospital_origen: servicio.hospital_origen || '',
-    hospital_destino: servicio.hospital_destino || '',
+
+    id_asignacion: servicio.id_asignacion || '',
+
+    origen: servicio.origen || '',
+    destino: servicio.destino || '',
+
     motivo: ''
   });
 
-  const handleUnidadChange = (e) => {
-    const unidadClave = e.target.value;
+  const [cargando, setCargando] = useState(false);
+  const [formData, setFormData] = useState(initialFormData);
+  const [auditoria, setAuditoria] = useState([]);
+  const [asignaciones, setAsignaciones] = useState([]);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }))
+  };
+
+  const tipoTrasladoMatch = servicio.observaciones_priv.match(/Tipo de traslado:\s*([^,]+)/i);
+  const tipoTraslado = tipoTrasladoMatch ? tipoTrasladoMatch[1].trim() : null;
+
+  const prioridadMatch = servicio.observaciones_priv.match(/Prioridad:\s*([^,]+)/i);
+  const prioridad = prioridadMatch ? prioridadMatch[1].trim() : null;
   
-    // 1. Actualizamos el formulario para que el select "reaccione"
-    setModForm(prev => ({
+  const handleNotaChange = (e) => {
+    const { name, value } = e.target;
+
+    if (!value.startsWith(notaOriginal)) {
+      return;
+    }
+
+    setFormData((prev) => ({
       ...prev,
-      unidad_clave: unidadClave
+      [name]: value,
     }));
-
-    // 2. Buscamos la info extra si la necesitas
-    const infoAsignacion = listaAsignaciones.find(a => a.unidad_clave === unidadClave);
-    setUnidadSeleccionada(infoAsignacion || null);
   };
+  
 
-  const handleHospitalChange = (e) => {
-    const nombreSeleccionado = e.target.value;
+  const handleUnidadChange = (e) => {
+    const idAsignacion = Number(e.target.value);
 
-    // Buscamos el objeto hospital que coincida con el nombre seleccionado
-    const hospitalEncontrado = listaHospitales.find(h => 
-        (h.nombre_hospital || h.Nombre || h) === nombreSeleccionado
+    const infoAsignacion = asignaciones.find(
+      a => Number(a.id_asignacion) === idAsignacion
     );
 
-    // Aquí ya tienes acceso a todas las propiedades, incluido el ID
-    const idSeleccionado = hospitalEncontrado?.id_hospital || hospitalEncontrado?.id;
-    
-    console.log("El ID seleccionado es:", idSeleccionado);
+    if (!infoAsignacion) {
 
-    // Actualizas el formulario
-    setModForm(prev => ({
+      setModForm(prev => ({
         ...prev,
-        hospital_origen: nombreSeleccionado,
-        // Opcional: puedes guardar el ID en otra variable del estado si lo necesitas
-        hospital_origen_id: idSeleccionado
-    }));
-  };
+        id_asignacion: ''
+      }));
 
-  const handleHospitalDestinoChange = (e) => {
-    const nombreHospital = e.target.value;
-
-     const hospitalEncontrado = listaHospitales.find(h => 
-        (h.nombre_hospital || h.Nombre || h) === nombreHospital
-    );
-
-    // Aquí ya tienes acceso a todas las propiedades, incluido el ID
-    const idSeleccionado = hospitalEncontrado?.id_hospital || hospitalEncontrado?.id;
-    
-    console.log("El ID seleccionado es:", idSeleccionado);
+      setunidadSeleccionada(null);
+      return;
+    }
 
     setModForm(prev => ({
       ...prev,
-      hospital_destino: nombreHospital,
-      hospital_destino_id: idSeleccionado
+      id_asignacion: infoAsignacion.id_asignacion
+    }))
+
+    setUnidadSeleccionada(infoAsignacion)
+  };
+
+  const handleOrigenChange = (e) => {
+    const nombreOrigen = e.target.value;
+    
+    setModForm(prev => ({
+      ...prev,
+      origen: nombreOrigen
     }));
   };
 
- const formatearFechaBitacora = (fecha, hora) => {
-  if (!fecha && !hora) return '---';
+  const handleDestino = (e) => {
+    const nombreDestino = e.target.value;
 
-  const fechaLimpia = fecha || '';
-  const horaLimpia = limpiarHoraSheets(hora);
+    setModForm(prev => ({
+      ...prev,
+      destino: nombreDestino
+    }))
+  }
 
-  return `${fechaLimpia} ${horaLimpia}`.trim();
-};
+  const formatearFechaBitacora = (fecha, hora) => {
+    if (!fecha && !hora) return '---';
 
-  const establecerHoraActual = (setEstado) => {
-     const ahora = new Date();
-    // Formato HH:mm (24 horas)
-    const horas = ahora.getHours().toString().padStart(2, '0');
-    const minutos = ahora.getMinutes().toString().padStart(2, '0');
-    setEstado(`${horas}:${minutos}`);
+    const fechaLimpia = fecha || '';
+    const horaLimpia = limpiarHoraSheets(hora);
+
+    return `${fechaLimpia} ${horaLimpia}`.trim();
   };
+
+
+  const establecerHoraActual = (fieldName) => {
+    const ahora = new Date();
+    const horas = String(ahora.getHours()).padStart(2, '0');
+    const minutos = String(ahora.getMinutes()).padStart(2, '0');
+    const horaFormateada = `${horas}:${minutos}`;
+
+    setFormData((prev) => ({
+      ...prev,
+      [ fieldName ]: horaFormateada,
+    }));
+  };
+
+
 
   const generarBitacora = () => {
   const eventos = [];
@@ -260,19 +366,19 @@ const limpiarHoraSheets = (hora) => {
   return eventos.reverse();
 };
 
-  const bitacora = generarBitacora();
+  const bitacora = auditoria;
 
   // Ajuste de overlay para móviles (centrado o pegado abajo)
-  const overlayClass = "fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-300";
+  const overlayClass = "fixed inset-0 z-[100] flex items-center justify-center p-0 sm:p-4 bg-black/80 animate-in fade-in duration-300";
   
   // Modal: En móvil ocupa casi toda la pantalla y tiene scroll interno
-  const modalClass = `w-full max-w-5xl h-full sm:h-auto max-h-[100vh] sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden transform transition-all animate-in zoom-in-95 duration-300 ${
+  const modalClass = `w-full max-w-6xl h-full sm:h-auto max-h-[100vh] sm:max-h-[90vh] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden transform transition-all animate-in zoom-in-95 duration-300 ${
     darkMode ? 'bg-[#0b1120] border-x-0 sm:border border-gray-800' : 'bg-white border-x-0 sm:border border-gray-100'
   }`;
   
-  const headerLabelClass = "text-[10px] font-bold uppercase text-gray-500 tracking-wider";
+  const headerLabelClass = `text-[10px] font-bold uppercase tracking-wider ${darkMode ? 'text-white' : 'text-gray-700'}` ;
   const sectionClass = `p-5 sm:p-6 ${darkMode ? 'border-b border-gray-800' : 'border-b border-gray-100'}`;
-  const sectionTitleClass = "text-sm font-bold flex items-center gap-2 mb-5 uppercase tracking-widest text-gray-400";
+  const sectionTitleClass = `text-sm font-bold flex items-center gap-2 mb-5 uppercase tracking-widest ${darkMode ? 'text-white' : 'text-gray-700'}`;
 
   const bitacoraMock = [
     { fecha: '16/04/2026 19:40', usuario: 'SISTEMA', evento: 'CREACIÓN DE FOLIO' },
@@ -280,298 +386,426 @@ const limpiarHoraSheets = (hora) => {
   ];
 
   const handleActualizar = async () => {
-        const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
-        // Definimos variables por defecto
-        let nuevoEstatusClave = "ASIGNADO";
-        let nuevoEstatusNombre = "Asignado";
-        let nuevoEstatusVisual = "assigned";
-        let nuevoEstatusUnidad = "ASIGNADA";
 
-        // Lógica de cascada: la hora más avanzada define el estado actual
-        if (finServicio && finServicio !== ' ') {
-            nuevoEstatusClave = "FINALIZADO";
-            nuevoEstatusNombre = "Finalizado";
-            nuevoEstatusVisual = "closed";
-            nuevoEstatusUnidad = "EN_SERVICIO"; // La unidad se libera
-        } else if (llegadaDestino && llegadaDestino !== ' ') {
-            nuevoEstatusClave = "EN_DESTINO";
-            nuevoEstatusNombre = "En Destino";
-            nuevoEstatusVisual = "active";
-            nuevoEstatusUnidad = "EN_SERVICIO";
-        } else if (inicioTraslado && inicioTraslado !== ' ') {
-            nuevoEstatusClave = "EN_PROCESO";
-            nuevoEstatusNombre = "En Traslado";
-            nuevoEstatusVisual = "tracking";
-            nuevoEstatusUnidad = "EN_SERVICIO";
-        } else if (llegadaOrigen && llegadaOrigen !== ' ') {
-            nuevoEstatusClave = "EN_SITIO";
-            nuevoEstatusNombre = "En Sitio";
-            nuevoEstatusVisual = "active";
-            nuevoEstatusUnidad = "EN_SERVICIO";
-        }
-        const idunicoBitacora = `BIT-${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
-        
-        const UpdateHoras = {
-            targetSheet: "OPS_IMSS",
-            primaryKey: "folio_imss",
-            "folio_imss": servicio?.folio_imss,
-            "id_hospital_origen": idOrigen || hospital_origen_id || '',
-            "hospital_origen": modForm.hospital_origen || servicio.hospital_origen || ' ',
-            "id_hospital_destino": idDestino || hospital_destino_id || '',
-            "hospital_destino": modForm.hospital_destino || servicio.hospital_destino || ' ',
-            "tipo_traslado": modForm.tipo_traslado || servicio.tipo_traslado || ' ',
-            "unidad_clave": modForm.unidad_clave || servicio.unidad_clave || ' ',
-            "prioridad": modForm.prioridad || servicio.prioridad || ' ',
-            "h_origen": llegadaOrigen || ' ',
-            "h_inicio": inicioTraslado || ' ',
-            "h_destino": llegadaDestino || ' ',
-            "h_llegada": llegadaBase || ' ',
-            "h_final": finServicio || ' ',
-            // Valores dinámicos calculados arriba
-            "estatus_clave": nuevoEstatusClave,
-            "estatus_nombre": nuevoEstatusNombre,
-            "estatus_visual": nuevoEstatusVisual
-        };
+    setCargando(true);
 
-        const UpdateEstado = {
-            targetSheet: "OPS_ASIGNACIONES",
-            primaryKey: "unidad_clave",
-            "unidad_clave": servicio?.unidad_clave, // Usamos la unidad del servicio actual
-            "estatus_asignacion": nuevoEstatusUnidad,
-        };
+    try {
 
-        let accionBitacora = "REGISTRO DE TIEMPOS";
-        let comentarioBitacora = `Se actualizaron los tiempos del servicio: Origen(${llegadaOrigen}), Traslado(${inicioTraslado}), Destino(${llegadaDestino}), Fin(${finServicio}), Base(${llegadaBase})`;
+      const tiempos = {
+        ACTIVACION: formData.h_activacion || null,
+        ASIGNACION: formData.h_asignacon || null,
+        SALIDA_BASE: formData.h_sal_base || null,
+        LLEGADA_ORIGEN: formData.h_origen || null,
+        INICIO_TRASLADO: formData.h_inicio || null,
+        LLEGADA_DESTINO: formData.h_destino || null,
+        REGRESO_ORIGEN: formData.h_regreso || null,
+        LLEGADA_REGRESO: formData.h_lleg_regreso || null,
+        LLEGADA_BASE: formData.h_llegada || null,
+        FIN_SERVICIO: formData.h_final || null
+      };
 
-        // Si el usuario está en el modo "Modificar", cambiamos el mensaje
-        if (isModifying) {
-            accionBitacora = "MODIFICACIÓN ADMINISTRATIVA";
-            comentarioBitacora = modForm.motivo 
-                ? `Cambio de datos del servicio. Motivo: ${modForm.motivo}` 
-                : "Se modificaron datos del servicio (Prioridad/Unidad/Hospitales) sin motivo especificado";
-        }
+      const idServicio = servicio?.id_servicios;
 
-        const registrarBitacora={
-          targetSheet: "OPS_IMSS_BITACORA", // Indicamos a qué tabla va
-          "id_bitacora": idunicoBitacora,
-          "id_imss": servicio?.id_imss,
-          "fecha": new Date().toLocaleString( 'es-MX', { day: '2-digit', month: '2-digit', year: 'numeric', }),
-          "hora": new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          "accion": accionBitacora,
-          "comentario": comentarioBitacora,
-          "estatus": servicio?.estatus_clave || '---',
-          "created_by_id": "OPERADOR" 
-        };
+      if (!idServicio) {
+        throw new Error('No se encontro el Id del servicio');
+      }
 
-        try {
-            await fetch(URL_API, {
-                method: 'POST',
-                mode: 'no-cors', // Google Apps Script suele requerir esto si no hay proxy
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(UpdateHoras)
-            });
+      const idAsignacion = servicio?.id_asignacion;
 
-            await fetch(URL_API, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(UpdateEstado)
-            });
+      if (!idAsignacion) {
+        throw new Error('El servicio no tiene una asignacion asociada');
+      }
 
-            await fetch(URL_API, {
-              method: 'POST',
-              mode: 'no-cors',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(registrarBitacora)
-            });
+      const datos = {
+        id_asignacion: idAsignacion,
+        tiempos
+      };
 
-            alert("Registro guardado");
-            if (onSave) {
-                onSave({
-                    ...servicio, // Mantenemos los datos anteriores
-                    h_origen: llegadaOrigen,
-                    h_inicio: inicioTraslado,
-                    h_destino: llegadaDestino,
-                    h_final: finServicio,
-                    h_llegada: llegadaBase,
-                    estatus_clave: nuevoEstatusClave, // Esto detonará el cambio de color
-                    estatus_nombre: nuevoEstatusNombre,
-                    estatus_visual: nuevoEstatusVisual
-                });
-            }
-            onClose();
+      const resultado = await guardarTiemposPrivados(
+        idServicio,
+        datos
+      );
 
-        } catch (error) {
-            console.error("Error de red:", error);
-            alert("Error al intentar conectar con el servidor.");
-        }
-    };
+      alert (
+        `Registro guardado.\n\n`+
+        `Último evento: ${resultado.ultimo_evento}\n`+
+        `Estado del servicio: ${resultado.estatus_servicio}\n`+
+        `Estado de asignación: ${resultado.estatus_asignacion}`        
+      );
+
+      setIsModifying(false);
+
+      onClose();
+
+    } catch (error) {
+
+      console.error(
+        'Error al guardar tiempos',
+        error
+      );
+
+      alert(
+        error.message ||
+        'Error al guardar los tiempos del servicio'
+      );
+
+    } finally {
+        setCargando(false),
+        recargarDatos();
+    }   
+       
+  };
+
+  const handleModificar = async () => {
+
+    setCargando(true);
+
+    try {
+
+      const idServicio = servicio?.id_servicios;
+
+      if (!idServicio) {
+        throw new Error('No se encontro el id del servicio');
+      }
+
+      const tiempos = {
+        ACTIVACION: formData.h_activacion || null,
+        ASIGNACION: formData.h_asignacon || null,
+        SALIDA_BASE: formData.h_sal_base || null,
+        LLEGADA_ORIGEN: formData.h_origen || null,
+        INICIO_TRASLADO: formData.h_inicio || null,
+        LLEGADA_DESTINO: formData.h_destino || null,
+        REGRESO_ORIGEN: formData.h_regreso || null,
+        LLEGADA_REGRESO: formData.h_lleg_regreso || null,
+        LLEGADA_BASE: formData.h_llegada || null,
+        FIN_SERVICIO: formData.h_final || null
+      };
+
+      const datos = {
+        id_asignacion: modForm.id_asignacion,
+        origen: modForm.origen,
+        destino: modForm.destino,
+        prioridad: modForm.prioridad,
+        tipo_traslado: modForm.tipo_traslado,
+        tiempos,
+        motivo: modForm.motivo
+      };
+
+      if (!datos.id_asignacion) {
+        throw new Error('Debes seleccionar una unidad');
+      }
+
+      if (!datos.origen) {
+        throw new Error('Debes seleccionar un lugar de origen');
+      }
+
+      if (!datos.destino) {
+        throw new Error('Debes seleccionar el hospital de destino');
+      }
+
+      if (!datos.motivo || !datos.motivo.trim()) {
+        throw new Error('Debes indicar el motivo de la modificación');
+      }
+
+      const resultado = await modificarServiciosPrivados(
+        idServicio,
+        datos
+      );
+
+      console.log(
+        'Respuesta modificacion:',
+        resultado
+      );
+
+      alert (
+        `Servicio modificado correctamente.\n\n` +
+        `Ultimo evento: ${resultado.ultimo_evento}\n` +
+        `Estado: ${resultado.estatus_servicio}`
+      );
+
+      setIsModifying(false);
+
+      setModForm(prev => ({
+        ...prev,
+        motivo: ''
+      }));
+
+      onClose();
+
+    } catch (error) {
+
+      console.error(
+        'Error al modificar servicio:',
+        error
+      );
+
+      alert(
+        error.message ||
+        'Error al modificar el servicio'
+      );
+
+    } finally {
+
+      setCargando(false);
+      recargarDatos();
+    }
+  };
 
   const iniciarCancelacion = () => {
     setConfirmandoCancelacion(true);
-};
+  };  
   
   const Cancelacion = async () => {
-          const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
-          
-           const idunicoBitacora = `BIT-${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
 
-          const datosUpdate = {
-              targetSheet: "OPS_IMSS", 
-              primaryKey: "folio_imss",
-              "folio_imss": servicio?.folio_imss,
-              
-              "estatus_clave": "CANCELADO",
-              "estatus_nombre": "Cancelado",
-              "estatus_visual": "cancelled",
-              "activo": "FALSE",
-              "finalizado": "TRUE"
-          };
-  
-          const UpdateEstado = {
-            targetSheet: "OPS_ASIGNACIONES", // Indicamos a qué tabla va
-            primaryKey: "unidad_clave",
-            "unidad_clave":servicio?.unidad_clave,
-            "estatus_asignacion": "ACTIVA" // La unidad se libera,
-          };
-          
-          const registrarBitacora={
-          targetSheet: "OPS_IMSS_BITACORA", // Indicamos a qué tabla va
-          "id_bitacora": idunicoBitacora,
-          "id_imss": servicio?.id_imss,
-          "fecha": new Date().toLocaleString( 'es-MX', { day: '2-digit', month: '2-digit', year: 'numeric', }),
-          "hora": new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          "accion": "CANCELACION DE SERVICIO",
-          "comentario": "SE CANCELO EL SERVICIO DESDE EL SEGUIMIENTO POR EL OPERADOR",
-          "estatus": servicio?.estatus_clave || '---',
-          "created_by_id": "OPERADOR" 
-        };
-  
-  
-          try {
-              await fetch(URL_API, {
-                  method: 'POST',
-                  mode: 'no-cors', // Google Apps Script suele requerir esto si no hay proxy
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(datosUpdate)
-              });
-  
-              await fetch(URL_API, {
-                  method: 'POST',
-                  mode: 'no-cors',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(UpdateEstado)
-              });
+    if (!servicio?.id_servicios) {
+      alert('No se encontro el servicio');
+      return;
+    }
 
-              await fetch(URL_API, {
-              method: 'POST',
-              mode: 'no-cors',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(registrarBitacora)
-            });
-  
-              alert("Cancelación realizada con éxito.");
-              if (onSave) {
-                  onSave({
-                      ...servicio,
-                      estatus_clave: "CANCELADO",
-                      estatus_nombre: "Cancelado",
-                      estatus_visual: "cancelled",
-                      finalizado: "TRUE",
-                      activo: "FALSE"
-                  });
-              }
-              onClose();
-  
-          } catch (error) {
-              console.error("Error de red:", error);
-              alert("Error al intentar conectar con el servidor.");
-          }
-  
-    };
+    if (!formData.motivo
+      || !formData.motivo.trim()
+    ) {
+      alert('Debes indicar el motivo de cancelación');
+      return;
+    }
+    
+    try {
+
+      setCargando(true);
+
+      const ahora = new Date();
+
+      const hora = ahora.toTimeString().slice(0, 5);
+
+      const fecha_cierre = ahora.toISOString();
+
+      const formDataCancelacion = {
+        motivo: formData.motivo.trim(),
+        hora,
+        fecha_cierre
+      };
+
+      const resultado = await cancelarServicioImss(
+        servicio.id_servicios,
+        formDataCancelacion
+      );
+
+      console.log(
+        'Respuesta cancelacion:',
+        resultado
+      );
+
+      if (!resultado.success) {
+        throw new Error (
+          resultado.message ||
+          'No se pudo cancelar el servicio'
+        );
+      }
+
+      alert('Cancelacion realizada con exito');
+
+      onClose();
+
+    } catch (error) {
+
+      console.error(
+        'Error al cancelar servicio:',
+        error
+      );
+
+      alert(
+        error.message ||
+        'Error al intentar cancelar el servicio'
+      );
+
+    } finally {
+
+      setCargando(false);
+      recargarDatos();
+    }  
+  };
+
   const iniciarFinalizacion = () => {
     setConfirmandoFinalizacion(true);
   };
 
   const Finalizar = async () => {
-          const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
-                
-          const datosUpdate = {
-              targetSheet: "OPS_IMSS", 
-              primaryKey: "folio_imss",
-              "folio_imss": servicio?.folio_imss,
-              
-              "estatus_clave": "FINALIZADO",
-              "estatus_nombre": "Finalizado",
-              "estatus_visual": "closed",
-              "activo": "TRUE",
-              "finalizado": "TRUE"
-          };
-  
-          const UpdateEstado = {
-            targetSheet: "OPS_ASIGNACIONES", // Indicamos a qué tabla va
-            primaryKey: "unidad_clave",
-            "unidad_clave":servicio?.unidad_clave,
-            "estatus_asignacion": "ACTIVA" // La unidad se libera,
-          };
-  
-  
-  
-          try {
-              await fetch(URL_API, {
-                  method: 'POST',
-                  mode: 'no-cors', // Google Apps Script suele requerir esto si no hay proxy
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(datosUpdate)
-              });
-  
-              await fetch(URL_API, {
-                  method: 'POST',
-                  mode: 'no-cors',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(UpdateEstado)
-              });
-  
-              alert("Finalización realizada con éxito.");
-              if (onSave) {
-                  onSave({
-                      ...servicio,
-                      estatus_clave: "FINALIZADO",
-                      estatus_nombre: "Finalizado",
-                      estatus_visual: "closed",
-                      finalizado: "TRUE",
-                      activo: "TRUE"
-                  });
-              }
-              onClose();
-  
-          } catch (error) {
-              console.error("Error de red:", error);
-              alert("Error al intentar conectar con el servidor.");
-          }
-  
-    };
-  
-useEffect(() => {
-  if (servicio && isOpen) {
-    // Sincronizamos el estado local con los nuevos datos del servicio
-    setLlegadaOrigen(formatearParaInputTime(servicio.h_origen));
-    setInicioTraslado(formatearParaInputTime(servicio.h_inicio));
-    setLlegadaDestino(formatearParaInputTime(servicio.h_destino));
-    setFinServicio(formatearParaInputTime(servicio.h_final));
-    setLlegadaBase(formatearParaInputTime(servicio.h_llegada));
-    setNota(servicio.paciente_nota || '');
+    
+    if (!servicio?.id_servicios) {
+      alert('No se encontro el servicio');
+      return;
+    }
 
-    setModForm({
-      prioridad: servicio.prioridad || '',
-      tipo_traslado: servicio.tipo_traslado || '',
-      unidad_clave: servicio.unidad_clave || '',
-      hospital_origen: servicio.hospital_origen || '',
-      hospital_destino: servicio.hospital_destino || '',
-      motivo: '' // Limpiamos el motivo para la nueva edición
-    });
-  }
-}, [servicio, isOpen]); 
+    if (!formData.motivo
+      || !formData.motivo.trim()
+    ) {
+      alert('Debes indicar el motivo de finalizacion');
+      return;
+    }
+
+    try {
+
+      setCargando(true);
+
+      const ahora = new Date();
+
+      const hora = ahora.toTimeString().slice(0, 5);
+
+      const fecha_cierre = ahora.toISOString();
+
+      const formDataFinalizar = {
+        motivo: formData.motivo.trim(),
+        hora,
+        fecha_cierre
+      };
+
+      const resultado = await finalizarServicioImss(
+        servicio.id_servicios,
+        formDataFinalizar
+      );
+
+      console.log(
+        'Respuesta finalizacion:',
+        resultado
+      );
+
+      if (!resultado.success) {
+        throw new Error(
+          resultado.message ||
+          'No se pudo finalizar el servicio'
+        );
+      }
+
+      alert ('Finalizacion realizada con exito');
+
+      onClose();
+
+    } catch (error) {
+
+      console.error(
+        'Error al finalizar servicio',
+        error
+      );
+
+      alert (
+        error.message ||
+        'Erro al intentar finalizar el servicio'
+      );
+
+    } finally {
+      setCargando(false);
+      recargarDatos();
+    }
+  };
+
+    const cargarAsignacionUnidad = async () => {
+
+      try {
+        const data = await getAsignaciones();
+
+        if (data.success){
+          const activas = data.asignaciones.filter(a => a.activo === true)
+          setAsignaciones(activas);
+        }
+      } catch (error) {
+        console.error(error)
+      }
+    };
+
+    useEffect(() => {
+      const cargarTodo = async () => {
+        setCargando(true);
+        try {
+          await Promise.all([
+            cargarAsignacionUnidad(),
+          ]);
+        } catch (error) {
+          console.error('Error al cargar datos:', error);
+
+        } finally {
+          setCargando(false);
+        }
+      };
+      cargarTodo();
+
+      const intervalId = setInterval(() => {
+        cargarTodo();
+      }, 600000);
+
+      return () => clearInterval(intervalId);
+    }, []);
+  
+    useEffect(() => {
+      if (servicio && isOpen) {
+        
+        setFormData({
+          h_activacion: formatearParaInputTime(servicio.h_activacion),
+          h_asignacon: formatearParaInputTime(servicio.h_asignacion),
+          h_sal_base: formatearParaInputTime(servicio.h_sal_base),
+          h_origen: formatearParaInputTime(servicio.h_origen),
+          h_inicio: formatearParaInputTime(servicio.h_inicio),
+          h_destino: formatearParaInputTime(servicio.h_destino),
+          h_regreso: formatearParaInputTime(servicio.h_regreso),
+          h_lleg_regreso: formatearParaInputTime(servicio.h_lleg_regreso),
+          h_llegada: formatearParaInputTime(servicio.h_llegada),
+          h_final: formatearParaInputTime(servicio.h_final),
+
+          //nota
+          nota: servicio.observaciones_servicio,
+
+        });
+
+        setNotaOriginal(servicio.observaciones_servicio || '')
+
+        setModForm({
+          prioridad: prioridad || '',
+          tipo_traslado: tipoTraslado || '',
+
+          id_asignacion: servicio.id_asignacion || '',
+            
+          origen: servicio.origen || '',
+          destino: servicio.destino || '',
+
+          motivo: ''
+        });        
+      }
+    }, [servicio, isOpen]); 
+
+    useEffect(() => {
+
+      if (!isOpen || !servicio?.id_servicios) {
+        return;
+      }
+
+      const cargarAuditoria = async () => {
+
+        try {
+
+          const resultados = await getAuditorias(
+            servicio.id_servicios
+          );
+
+          if (resultados.success) {
+            setAuditoria(resultados.auditoria || [])
+          } else {
+            setAuditoria([]);
+          }
+
+        } catch (error) {
+
+          console.error(
+            'Error al obtener auditorias:',
+            error
+          );
+
+          setAuditoria([]);
+        }
+      };
+
+      cargarAuditoria();
+    }, [isOpen, servicio.id_servicios]);
+
+    if (!isOpen || !servicio) return null;
 
   return (
     <div className={overlayClass} onClick={onClose}>
@@ -581,23 +815,43 @@ useEffect(() => {
         <div className={`p-4 sm:p-5 flex items-start justify-between border-b shrink-0 ${darkMode ? 'bg-[#1e293b] border-white/10' : 'bg-gray-100 border-gray-200'}`}>
           <div className="flex-1 grid grid-cols-2 md:grid-cols-6 gap-x-4 gap-y-3">
             <div className="flex flex-col min-w-0">
-              <span className={headerLabelClass}>Folio</span>
-              <span className="text-[11px] sm:text-sm font-extrabold text-blue-500 font-mono px-2 py-0.5 rounded bg-blue-500/10 self-start">
-                {servicio.folio_imss || 'IMSS-0000-0000'}
+              <span className={headerLabelClass}>
+                Folio
+              </span>
+              <span className={`text-[11px] sm:text-sm font-extrabold font-mono px-2 py-0.5 rounded self-start 
+                  ${darkMode ? 'text-white bg-white/20' : 'text-white bg-slate-800/80'}`}>
+                {servicio.folio?.replace('PRIV-', '') || 'PRIV-0000-0000'}
               </span>
             </div>
-            <HeaderItem label="UNIDAD" value={servicio.unidad_clave || 'Pendiente'} darkMode={darkMode} />
-            <HeaderItem label="ORIGEN" value={servicio.hospital_origen || '---'} darkMode={darkMode} />
-            <HeaderItem label="DESTINO" value={servicio.hospital_destino || '---'} darkMode={darkMode} />
-            <HeaderItem label="TRASLADO" value={servicio.tipo_traslado || '---'} darkMode={darkMode} />
+            <HeaderItem label="UNIDAD" value={servicio.clave_unidad || 'Pendiente'} darkMode={darkMode} />
+            <HeaderItem label="ORIGEN" value={servicio.origen || '---'} darkMode={darkMode} />
+            <HeaderItem label="DESTINO" value={servicio.destino || '---'} darkMode={darkMode} />
+            <HeaderItem label="TRASLADO" value={tipoTraslado || '---'} darkMode={darkMode} />
             <div className="flex flex-col min-w-0">
-              <span className={headerLabelClass}>Prioridad</span>
-              <span className={`text-xs font-bold leading-tight uppercase ${
-                servicio.prioridad === 'Urgente' ? 'text-red-500' : 'text-emerald-500'
-              }`}>{servicio.prioridad || 'Normal'}</span>
+              <span className={headerLabelClass}>
+                Prioridad
+              </span>
+
+              {(() => {
+                const estilos = obtenerEstilos(prioridad, darkMode);
+
+                return(
+                  <div className="flex flex-col items-start gap-1">
+                    <span className={`inline-flex items-center gap-1.5 px-1 py-0.5 rounded-full text-xs font-bold border w-fit transition-colors ${estilos.badge}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${estilos.dot}`} />
+                        {prioridad || 'Sin registrar'}
+                    </span>
+                  </div>
+                );
+              })()}
+              
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 -mt-1 rounded-full text-gray-500 hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
+          <button onClick={onClose} className={`p-1.5 -mt-1 rounded-full transition-colors cursor-pointer 
+                ${darkMode
+                    ? 'text-white hover:bg-gray-600'
+                    : 'text-gray-800 hover:bg-gray-300'
+          }`}>
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -609,25 +863,35 @@ useEffect(() => {
             <div className="xl:col-span-2 space-y-6 sm:space-y-8">
               {/* Tiempos: 1 col en móvil, 2 en tablet, 4 en desktop */}
               <section className="space-y-4">
-                <h3 className={sectionTitleClass}><Clock className="w-4 h-4 text-blue-500" /> Tiempos del Servicio</h3>
+                <h3 className={sectionTitleClass}>
+                  <Clock className="w-4 h-4 text-blue-500" /> Tiempos del Servicio
+                </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                  <TimeInput label="Llegada al origen" value={llegadaOrigen || ""} onChange={setLlegadaOrigen} onClick={() => establecerHoraActual(setLlegadaOrigen)} darkMode={darkMode} showClear={false}/>
-                  <TimeInput label="Inicio de traslado" value={inicioTraslado || ""} onChange={setInicioTraslado} onClick={() => establecerHoraActual(setInicioTraslado)} darkMode={darkMode} showClear={false}/>
-                  <TimeInput label="Llegada a destino" value={llegadaDestino || ""} onChange={setLlegadaDestino} onClick={() => establecerHoraActual(setLlegadaDestino)} darkMode={darkMode} showClear={false}/>
-                  <TimeInput label="Fin de servicio" value={finServicio || ""} onChange={setFinServicio} onClick={() => establecerHoraActual(setFinServicio)} darkMode={darkMode} showClear={false}/>
-                  <TimeInput label="Llegada a la base" value={llegadaBase || ""} onChange={setLlegadaBase} onClick={() => establecerHoraActual(setLlegadaBase)} darkMode={darkMode} showClear={false}/>  
+                  <TimeInput label="Activación" name='h_activacion' value={formData.h_activacion || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Asignación" name='h_asignacon' value={formData.h_asignacon || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Salida de Base" name='h_sal_base' value={formData.h_sal_base || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Llegada al origen" name='h_origen' value={formData.h_origen || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Inicio de traslado" name='h_inicio' value={formData.h_inicio || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Llegada a destino" name='h_destino' value={formData.h_destino || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Regreso a origen" name='h_regreso' value={formData.h_regreso || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Llegada a origen (redondo)" name='h_lleg_regreso' value={formData.h_lleg_regreso || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Llegada a base" name='h_llegada' value={formData.h_llegada || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Fin de servicio" name='h_final' value={formData.h_final || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={false}/>   
                 </div>
               </section>
 
               <section className="space-y-3">
-                <label className={headerLabelClass}><Edit3 className="w-3.5 h-3.5 text-blue-500" /> Nota de seguimiento</label>
+                <label className={headerLabelClass}>
+                  <FilePen className="w-3.5 h-3.5 text-blue-500" /> Nota de seguimiento
+                </label>
                 <textarea 
-                  rows="4" 
+                  rows="4"
+                  name='nota'
                   className={`w-full px-4 py-3 text-sm rounded-lg border resize-none transition-all outline-none
                     ${darkMode ? 'bg-gray-800/50 border-gray-700 text-white focus:border-blue-500' : 'bg-gray-50 border-gray-200 text-gray-900 focus:border-blue-400'}`}
                   placeholder="Escribir actualización..."
-                  value={nota}
-                  onChange={(e) => setNota(e.target.value)}
+                  value={formData.nota || ''}
+                  onChange={handleNotaChange}
                 />
               </section>
             </div>
@@ -638,16 +902,61 @@ useEffect(() => {
               <div className="space-y-6 h-auto sm:max-h-[400px] overflow-y-auto font-mono text-[11px] pr-2 custom-scrollbar">
                 {bitacora.length > 0 ? (
                   bitacora.map((entry, index) => (
-                    <div key={index} className="flex gap-4 relative animate-in slide-in-from-left duration-300">
+
+                    <div 
+                      key={entry.id_auditoria} 
+                      className="flex gap-4 relative animate-in slide-in-from-left duration-300"
+                    >
                       {index < bitacora.length - 1 && (
-                        <div className={`absolute left-[5px] top-4 bottom-[-24px] w-[1px] ${darkMode ? 'bg-gray-700' : 'bg-gray-200'} opacity-50`} />
+                        <div 
+                          className={`absolute left-[5px] top-4 bottom-[-24px] w-[1px]
+                            ${darkMode 
+                                ? 'bg-gray-700' 
+                                : 'bg-gray-200'
+                            } opacity-50`} 
+                        />
                       )}
+
                       <div className="w-[11px] h-[11px] rounded-full bg-blue-500/30 border border-blue-500 mt-1 shrink-0 z-10" />
+
                       <div>
-                        <p className="text-gray-500 text-[9px] mb-0.5 font-sans">{entry.fecha}</p>
-                        <p className={`font-bold leading-tight ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                          <span className="text-blue-400">{entry.usuario}</span>: {entry.evento}
+
+                        <p 
+                          className={`text-[9px] mb-0.5 font-sans
+                              ${darkMode 
+                                ? 'text-white'
+                                : 'text-gray-600' 
+                              }
+                        `}>
+                          {new Date(entry.fecha_hora).toLocaleString('es-MX', {
+                            dateStyle: 'short',
+                            timeStyle: 'short'
+                          })}
                         </p>
+
+                        <p 
+                          className={`font-bold leading-tight 
+                            ${darkMode 
+                              ? 'text-gray-200' 
+                              : 'text-gray-800'}`}
+                        >
+                          <span 
+                            className="text-blue-400"
+                          >
+                            {entry.accion}
+                          </span>
+                        </p>
+
+                        <p
+                          className={`mt-1 text-[10px] 
+                            ${darkMode
+                              ? 'text-white'
+                              : 'text-gray-900'
+                            }`}
+                        >
+                          {entry.descripcion}
+                        </p>
+
                       </div>
                     </div>
                   ))
@@ -663,28 +972,54 @@ useEffect(() => {
         <div className={`p-4 sm:p-6 flex flex-col sm:flex-row justify-end gap-3 border-t shrink-0 ${darkMode ? 'border-gray-800 bg-[#0b1120]' : 'border-gray-100 bg-gray-50'}`}>
           <button 
             onClick={handleActualizar} 
-            className="order-1 sm:order-1 w-full sm:w-auto px-8 py-3 rounded-xl text-sm font-black text-white bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-900/20 active:scale-95 transition-all cursor-pointer"
+            className={`order-1 sm:order-3 w-full sm:w-auto px-8 py-2.5 rounded-xl text-sm font-bold 
+                ${darkMode ? 'text-white bg-blue-900 hover:bg-blue-800' : 'text-white bg-slate-700 hover:bg-slate-500'}`}
           >
-            Guardar Cambios
+            Guardar
           </button>
           <div className="order-2 sm:order-2 flex gap-3 w-full sm:w-auto">
-            <button onClick={() => setIsModifying(true)} className="flex-1 sm:flex-none px-4 py-3 rounded-xl text-xs font-bold border border-[#708A8A]/20 text-[#708A8A] bg-[#708A8A]/5 hover:bg-[#708A8A]/10 transition-colors cursor-pointer">
-              Modificar
-            </button>
-            <button onClick={iniciarFinalizacion} className="flex-1 sm:flex-none px-4 py-3 rounded-xl text-xs font-bold border border-amber-500/20 text-amber-500 bg-amber-500/5 hover:bg-amber-500/10 transition-colors cursor-pointer">
-              Finalizar
-            </button>
-            <button onClick={iniciarCancelacion} className="flex-1 sm:flex-none px-4 py-3 rounded-xl text-xs font-bold border border-red-500/20 text-red-500 bg-red-500/5 hover:bg-red-500/10 transition-colors cursor-pointer">
+            <button 
+              onClick={iniciarCancelacion} 
+              className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer
+                ${darkMode
+                  ? 'border border-red-500/50 text-red-500/80 bg-red-900/25 hover:bg-red-900/40'
+                  : 'border border-red-500/20 text-red-500 bg-red-500/5 hover:bg-red-500/10'
+            }`}>
               Cancelar
-            </button>
+            </button>    
+            <button 
+              onClick={iniciarFinalizacion}
+              className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer
+                ${darkMode
+                  ? 'border border-amber-500/50 text-amber-500/80 bg-amber-900/25 hover:bg-amber-900/40'
+                  : 'border border-amber-500/20 text-amber-500 bg-amber-500/5 hover:bg-amber-500/10'
+            }`}>
+              Finalizar
+            </button>        
+            <button 
+              onClick={() => setIsModifying(true)} 
+              className={`flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer
+                ${darkMode
+                  ? 'border border-[#708A8A]/80 text-[#708A8A]/90 bg-[#708A8A]/10 hover:bg-[#708A8A]/20'
+                  : 'border border-[#708A8A]/20 text-[#708A8A] bg-[#708A8A]/5 hover:bg-[#708A8A]/10'
+            }`}>
+              Modificar
+            </button>          
+            
           </div>
-          <button onClick={onClose} className="order-4 sm:order-4 w-full sm:w-auto px-5 py-3 text-sm font-bold text-gray-500 hover:text-white transition-colors cursor-pointer">
+          <button 
+            onClick={onClose} 
+            className={`order-3 sm:order-1 w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold transition-colors cursor-pointer
+              ${darkMode
+                ? 'text-white hover:bg-gray-800'
+                : 'text-gray-500 hover:bg-gray-800/10'
+          }`}>
             Cerrar
           </button>     
         </div>
       </div>
       {confirmandoCancelacion && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 animate-in fade-in duration-200" onClick={(e) => e.stopPropagation()}>
           <div className={`w-full max-w-md rounded-2xl p-6 shadow-2xl ${darkMode ? 'bg-[#1e293b] border border-gray-700' : 'bg-white'}`} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-4 text-amber-500">
               <AlertTriangle className="w-6 h-6" />
@@ -694,6 +1029,27 @@ useEffect(() => {
             <p className={`text-sm mb-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               ¿Estás seguro de cancelar este folio? Esta acción es irreversible.
             </p>
+
+            <div className="mb-4">
+              <label 
+                htmlFor='motivo'
+                className='block text-xs font-semibold mb-1.5'
+              >
+                Motivo de la cancelación
+              </label>
+              <textarea
+                rows={3}
+                name='motivo'
+                value={formData.motivo}
+                onChange={handleChange}
+                placeholder="Escribe aquí la razón..."
+                className={`w-full text-sm p-3 rounded-xl border resize-none focus:outline-none focus:ring-2 focus:ring-red-500 transition-all ${
+                    darkMode 
+                      ? 'bg-[#0f172a] text-white border-gray-600 placeholder-gray-500 focus:border-red-500' 
+                      : 'bg-gray-50 text-gray-800 border-gray-200 placeholder-gray-400 focus:border-red-500'}
+              `}
+            />
+            </div>
 
             <div className="flex gap-3">
               <button 
@@ -716,7 +1072,7 @@ useEffect(() => {
         </div>
       )}
       {confirmandoFinalizacion && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/70 animate-in fade-in duration-200" onClick={(e) => e.stopPropagation()}>
           <div className={`w-full max-w-md rounded-2xl p-6 shadow-2xl ${darkMode ? 'bg-[#1e293b] border border-gray-700' : 'bg-white'}`} onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-4 text-amber-500">
               <AlertTriangle className="w-6 h-6" />
@@ -726,6 +1082,26 @@ useEffect(() => {
             <p className={`text-sm mb-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
               ¿Estás seguro de finalizar este folio? Esta acción es irreversible.
             </p>
+
+            <div className="mb-4">
+              <label
+                htmlFor='motivo'
+                className='block text-xs font-semibold mb-1.5'
+              >
+                Motivo de la finalización
+              </label>
+              <textarea
+                rows={3}
+                name='motivo'
+                value={formData.motivo}
+                onChange={handleChange}
+                placeholder="Escribe aqui la razon..."
+                className={`w-full text-sm p-3 rounded-xl border resize-none focus:outline-none focus:ring-2 focus:ring-red-500 transition-all ${
+                  darkMode 
+                    ? 'bg-[#0f172a] text-white border-gray-600 placeholder-gray-500 focus:border-red-500' 
+                    : 'bg-gray-50 text-gray-800 border-gray-200 placeholder-gray-400 focus:border-red-500'}`}
+              />
+            </div>           
 
             <div className="flex gap-3">
               <button 
@@ -749,7 +1125,7 @@ useEffect(() => {
       )}
       {isModifying && (
         <div 
-          className="fixed inset-0 z-[130] flex items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[130] flex items-center justify-center p-0 sm:p-4 bg-black/80 animate-in fade-in duration-200"
           onClick={(e) => e.stopPropagation()}
         >
           <div 
@@ -764,9 +1140,14 @@ useEffect(() => {
               <h2 className={`text-base sm:text-lg font-bold ${darkMode ? 'text-white' : 'text-slate-800'}`}>Modificar servicio</h2>
               <button 
                 onClick={() => setIsModifying(false)} 
-                className="p-2 hover:bg-gray-500/10 rounded-full transition-colors cursor-pointer"
+                className={`p-2 hover:bg-gray-500/10 rounded-full transition-colors cursor-pointer
+                  ${darkMode
+                    ? 'text-white hover:bg-gray-600'
+                    : 'text-gray-500'
+                  }
+                `}
               >
-                <X className="w-5 h-5 text-gray-400" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
@@ -781,13 +1162,17 @@ useEffect(() => {
                 {/* Grid: 1 columna en móvil, 3 en tablet/PC */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-gray-400 uppercase">Prioridad</label>
+                    <label 
+                      className="text-[10px] font-bold uppercase"
+                    >
+                      Prioridad
+                    </label>
                     <select 
                       value={modForm.prioridad}
                       onChange={(e) => setModForm({...modForm, prioridad: e.target.value})}
                       className={`w-full p-3 rounded-xl border text-sm outline-none appearance-none ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-gray-50 border-gray-200'}`}
                     >
-                      {Prioridad.map((opcion, index) => (
+                      {prioridad_tras.map((opcion, index) => (
                           <option key={index} value={opcion} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
                               {opcion}
                           </option>
@@ -795,7 +1180,11 @@ useEffect(() => {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-gray-400 uppercase">Tipo de traslado</label>
+                    <label 
+                      className="text-[10px] font-bold uppercase"
+                    >
+                      Tipo de traslado
+                    </label>
                     <select 
                       value={modForm.tipo_traslado}
                       onChange={(e) => setModForm({...modForm, tipo_traslado: e.target.value})}
@@ -809,60 +1198,69 @@ useEffect(() => {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-gray-400 uppercase">Unidad</label>
+                    <label 
+                      className="text-[10px] font-bold uppercase"
+                    >
+                      Unidad
+                    </label>
                     <select 
-                      value={modForm.unidad_clave}
+                      value={modForm.id_asignacion}
                       onChange={handleUnidadChange}
                       className={`w-full p-3 rounded-xl border text-sm outline-none appearance-none ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-gray-50 border-gray-200'}`}
                     >
                       <option value="">Seleccionar unidad</option>
-                      {listaAsignaciones.map((asig, index) => (
-                          <option key={index} value={asig.unidad_clave} disabled={asig.estatus_asignacion !== 'ACTIVA'}>
-                            {asig.unidad_clave} {asig.estatus_asignacion}
+                      {asignaciones.map((asig) => {
+                        const disponible = asig.estatus === 'activa';
+
+                        const textoEstatus = disponible ? "Disponible" : "Ocupada";
+
+                        const colorTexto = disponible
+                          ? darkMode
+                              ? "text-emerald-600 font-medium"
+                              : "text-emerald-700"
+                          : darkMode
+                              ? "text-rose-600 opacity-70"
+                              : "text-rose-700 opacity-70";
+
+                        return (
+                          <option
+                            key={asig.id_asignacion}
+                            value={asig.id_asignacion}
+                            disabled={!disponible}
+                            className={`${colorTexto}`}
+                          >
+                            {asig.clave_unidad}-{textoEstatus}
                           </option>
-                      ))}
+                        );
+                      })}
                     </select>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-gray-400 uppercase">Origen</label>
-                    <select 
-                      value={modForm.hospital_origen}
-                      onChange={handleHospitalChange}
-                      className={`w-full p-3 rounded-xl border text-sm outline-none appearance-none ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-gray-50 border-gray-200'}`}
+                    <label 
+                      className="text-[10px] font-bold uppercase"
                     >
-                      <option value="">Seleccionar hospital</option>
-                      {listaHospitales && listaHospitales.map((hospital, index) => {
-                       
-                        const nombre = hospital.nombre_hospital || hospital.Nombre || hospital; 
-                        return (
-                          <option key={index} value={nombre}>
-                            {nombre}
-                          </option>
-                        );
-                      })}
-                    </select>
+                      Origen
+                    </label>
+                    <input 
+                      value={modForm.origen || ''}
+                      onChange={handleOrigenChange}
+                      className={`w-full p-3 rounded-xl border text-sm outline-none appearance-none ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-gray-50 border-gray-200'}`}
+                    />                     
+                      
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-gray-400 uppercase">Destino</label>
-                    <select 
-                      value={modForm.hospital_destino}
-                      onChange={handleHospitalDestinoChange}
-                      className={`w-full p-3 rounded-xl border text-sm outline-none appearance-none ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-gray-50 border-gray-200'}`}
+                    <label className="text-[10px] font-bold uppercase"
                     >
-                      <option value="">Seleccionar hospital</option>
-                      {listaHospitales && listaHospitales.map((hospital, index) => {
-                       
-                        const nombre = hospital.nombre_hospital || hospital.Nombre || hospital; 
-                        return (
-                          <option key={index} value={nombre}>
-                            {nombre}
-                          </option>
-                        );
-                      })}
-                    </select>
+                      Destino
+                    </label>
+                    <input 
+                      value={modForm.destino || ''}
+                      onChange={handleDestino}
+                      className={`w-full p-3 rounded-xl border text-sm outline-none appearance-none ${darkMode ? 'bg-gray-800 border-gray-700 text-white' : 'bg-gray-50 border-gray-200'}`}
+                    />                      
                   </div>
                 </div>
               </section>
@@ -873,17 +1271,25 @@ useEffect(() => {
                   <Clock className="w-4 h-4" /> Tiempos del Servicio
                 </h3>
                 <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-4 gap-4">
-                  <TimeInput label="Origen" value={llegadaOrigen} onChange={setLlegadaOrigen} onClick={() => establecerHoraActual(setLlegadaOrigen)} darkMode={darkMode} showClear={true}/>
-                  <TimeInput label="Inicio" value={inicioTraslado} onChange={setInicioTraslado} onClick={() => establecerHoraActual(setInicioTraslado)} darkMode={darkMode} showClear={true}/>
-                  <TimeInput label="Destino" value={llegadaDestino} onChange={setLlegadaDestino} onClick={() => establecerHoraActual(setLlegadaDestino)} darkMode={darkMode} showClear={true}/>
-                  <TimeInput label="Fin" value={finServicio} onChange={setFinServicio} onClick={() => establecerHoraActual(setFinServicio)} darkMode={darkMode} showClear={true}/>
-                    <TimeInput label="Base" value={llegadaBase || ""} onChange={setLlegadaBase} onClick={() => establecerHoraActual(setLlegadaBase)} darkMode={darkMode} showClear={false}/>
+                  <TimeInput label="Activacion" name='h_activacion' value={formData.h_activacion || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={true }/>
+                  <TimeInput label="Asignación" name='H_asignacion' value={formData.h_asignacon || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={true }/>
+                  <TimeInput label="Salida de Base" name='h_sal_base' value={formData.h_sal_base || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={true}/>
+                  <TimeInput label="Llegada al origen" name='h_origen' value={formData.h_origen || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={true}/>
+                  <TimeInput label="Inicio de traslado" name='h_inicio' value={formData.h_inicio || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={true}/>
+                  <TimeInput label="Llegada a destino" name='h_destino' value={formData.h_destino || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={true}/>
+                  <TimeInput label="Regreso a origen" name='h_regreso' value={formData.h_regreso || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={true}/>
+                  <TimeInput label="Llegada a origen (redondo)" name='h_lleg_regreso' value={formData.h_lleg_regreso || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={true}/>
+                  <TimeInput label="Llegada a base" name='h_llegada' value={formData.h_llegada || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={true}/>
+                  <TimeInput label="Fin de servicio" name='h_final' value={formData.h_final || ""} onChange={handleChange} onClick={establecerHoraActual} darkMode={darkMode} showClear={true}/>  
                 </div>
               </section>
 
               {/* Sección: Nota */}
               <section className="space-y-1.5 pb-4">
-                <label className="text-[10px] font-bold text-gray-400 uppercase">Nota de modificación</label>
+                <label className="text-[10px] font-bold text-blue-500 uppercase flex items-center gap-2">
+                  <FilePen className='w-4 h-4'/>
+                  Nota de modificación
+                </label>
                 <textarea 
                   rows="3"
                   placeholder="Motivo de la modificación..."
@@ -899,14 +1305,15 @@ useEffect(() => {
             {/* Footer - Botones apilados en móvil, lado a lado en PC */}
             <div className={`p-4 sm:p-6 flex flex-col sm:flex-row justify-end gap-3 border-t shrink-0 ${darkMode ? 'bg-gray-900/80 border-gray-700' : 'bg-gray-50 border-gray-100'}`}>
               <button 
-                onClick={handleActualizar}
-                className="w-full sm:w-auto order-1 sm:order-2 px-8 py-3.5 rounded-xl text-sm font-black text-white bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-900/20 active:scale-95 transition-all cursor-pointer"
+                onClick={handleModificar}
+                className={`order-1 sm:order-3 w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold 
+                  ${darkMode ? 'text-white bg-blue-900 hover:bg-blue-800' : 'text-white bg-slate-700 hover:bg-slate-500'}`}
               >
                 Guardar cambios
               </button>
               <button 
                 onClick={() => setIsModifying(false)}
-                className={`w-full sm:w-auto order-2 sm:order-1 px-8 py-3.5 rounded-xl text-sm font-bold border transition-colors cursor-pointer ${
+                className={`w-full sm:w-auto order-2 sm:order-1 px-5 py-2.5 rounded-xl text-sm font-bold border transition-colors cursor-pointer ${
                   darkMode ? 'border-gray-700 text-gray-400 hover:bg-gray-800' : 'border-gray-200 text-gray-500 hover:bg-white'
                 }`}
               >
@@ -920,17 +1327,20 @@ useEffect(() => {
   );
 };
 
-const TimeInput = ({ label, value, onChange, onClick, darkMode, showClear }) => (
+const TimeInput = ({ label, name, value, onChange, onClick, darkMode, showClear }) => (
   <div className="flex flex-col gap-1.5 w-full">
     <div className="flex justify-between items-center">
-      <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">{label}</label>
+      <label className={`text-[9px] font-bold uppercase tracking-widest 
+        ${darkMode ? 'text-white' : 'text-gray-900'}`} >
+          {label}
+      </label>
       {/* Solo muestra el botón si showClear es true y hay un valor */}
       {showClear && value && (
         <button 
           onClick={(e) => { 
             e.preventDefault();
             e.stopPropagation(); 
-            onChange(""); 
+            onChange({ target: {name, value: ""} }); 
           }}
           className="text-[9px] font-bold text-red-400 hover:text-red-500 uppercase cursor-pointer z-30"
         >
@@ -941,8 +1351,9 @@ const TimeInput = ({ label, value, onChange, onClick, darkMode, showClear }) => 
     <div className="relative flex items-center">
       <input 
         type="time" 
+        name={name}
         value={value || ""} 
-        onChange={(e) => onChange(e.target.value)}
+        onChange={onChange}
         className={`w-full px-4 py-3 text-sm rounded-xl border transition-all outline-none pr-12
           ${darkMode ? 'bg-gray-800 border-gray-700 text-white focus:border-blue-500 [color-scheme:dark]' 
                      : 'bg-gray-50 border-gray-200 text-gray-900 focus:border-blue-400 [color-scheme:light]'} 
@@ -952,7 +1363,7 @@ const TimeInput = ({ label, value, onChange, onClick, darkMode, showClear }) => 
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (onClick) onClick();
+          if (onClick) onClick(name);
         }} 
         onMouseDown={(e) => e.stopPropagation()}
         className="absolute right-3 top-1/2 -translate-y-1/2 p-2 cursor-pointer text-gray-400 hover:text-blue-500 transition-colors z-[50]"
@@ -965,7 +1376,7 @@ const TimeInput = ({ label, value, onChange, onClick, darkMode, showClear }) => 
 
 const HeaderItem = ({ label, value, darkMode }) => (
   <div className="flex flex-col min-w-0">
-    <span className="text-[10px] font-bold uppercase text-gray-500 tracking-wider mb-0.5">{label}</span>
+    <span className={`text-[10px] font-bold uppercase tracking-wider ${darkMode ? 'text-white' : 'text-gray-700'}`}>{label}</span>
     <span className={`text-[11px] sm:text-xs font-semibold leading-tight truncate ${darkMode ? 'text-gray-100' : 'text-gray-900'}`}>{value}</span>
   </div>
 );

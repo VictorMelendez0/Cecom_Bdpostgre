@@ -132,23 +132,6 @@ const Dashboard = () => {
   }, []);
 
 
-  useEffect(() => {
-    const cargarDatos = async () => {
-      try {
-        const total = await getUnidadesServicio();
-        
-        setFormData(prev => ({
-          ...prev,
-          unidades_servicio: total
-        }));
-
-      } catch (error) {
-        console.error(error);
-      }
-    };
-
-    cargarDatos();
-  }, []);
 
   return (
     <div className={`flex min-h-screen transition-colors duration-500 ${darkMode ? 'bg-[#050a18] text-white' : 'bg-white text-gray-900'}`}>
@@ -196,6 +179,7 @@ const Dashboard = () => {
           
           {/* GRID DE MÉTRICAS - Responsivo: 1 col móvil, 2 col tablet, 3 col desktop */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 md:gap-6 lg:gap-8">
+            
             {/* Unidades Activas */}
             <div className={`p-3 sm:p-4 md:p-5 rounded-lg sm:rounded-xl border-2 transition-all hover:scale-[1.02] flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 ${
               darkMode ? 'bg-[#111827] border-gray-800 shadow-none' : 'bg-white border-gray-300 shadow-2xl shadow-gray-400/50'

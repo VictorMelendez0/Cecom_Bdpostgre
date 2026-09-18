@@ -251,7 +251,7 @@ const EditarHospital = ({ isOpen, onClose, darkMode, hospitalEditar, recargarEdi
     if (!isOpen) return null;
 
     return(
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
             <div className={`w-full max-w-4xl max-h-[90vh] flex flex-col rounded-3xl shadow-2xl overflow-hidden
                 ${darkMode ? 'bg-[#0b1120] border border-gray-800' : 'bg-white'}`}>
                 
@@ -264,7 +264,7 @@ const EditarHospital = ({ isOpen, onClose, darkMode, hospitalEditar, recargarEdi
                     </h2>
 
                     <button onClick={onClose} className="p-2 hover:bg-gray-500/20 rounded-full cursor-pointer">
-                        <X className="w-5 h-5 text-gray-400"/>
+                        <X className={`w-5 h-5 ${darkMode ? 'text-white' : 'text-gray-900'}`}/>
                     </button>
                 </div>
 
@@ -379,7 +379,7 @@ const EditarHospital = ({ isOpen, onClose, darkMode, hospitalEditar, recargarEdi
                                             className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 
                                                 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}
                                         >
-                                            <option value="" disabled>Selecciones un estado</option> 
+                                            <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Selecciones un estado</option> 
                                             {estados.map(estado => (
                                                 <option 
                                                     key={estado.id}
@@ -405,7 +405,7 @@ const EditarHospital = ({ isOpen, onClose, darkMode, hospitalEditar, recargarEdi
                                             className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 
                                                 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}
                                         >
-                                            <option value="" disabled>Seleccione un municipio</option>
+                                            <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Seleccione un municipio</option>
                                             {municipios.map(m => (
                                                 <option 
                                                     key={m.id} 
@@ -432,7 +432,7 @@ const EditarHospital = ({ isOpen, onClose, darkMode, hospitalEditar, recargarEdi
                                             className={`w-full p-1.5 rounded-lg border bg-transparent outline-none mt-1 
                                                 ${darkMode ? 'border-gray-700 text-white' : 'border-gray-400'}`}
                                         >
-                                            <option value="" disabled>Seleccione una colonia</option>
+                                            <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>Seleccione una colonia</option>
                                             {colonias.map(col => (
                                                 <option 
                                                     key={col.id} 

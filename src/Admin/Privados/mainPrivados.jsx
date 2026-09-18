@@ -1,26 +1,18 @@
-import React, { useState, useEffect, useMemo, useCallback} from 'react';
-import { Ambulance, Activity, AlertTriangle, LogOut, ChartNoAxesCombined, Settings, 
-  User, Moon, Sun, Clock, Siren, Hourglass, CalendarDays, CalendarClock, 
-  Building,  Hospital, CircleDollarSign, HeartHandshake, TicketCheck,
-  Menu, X, Clipboard, MoveRight, ChevronDown} from 'lucide-react'; 
+import React, { useState, useEffect, useMemo, useRef} from 'react';
+import { Moon, Sun, Menu, MoveRight, FileText, AlertTriangle} from 'lucide-react'; 
 import { useNavigate } from 'react-router-dom';
-import AgregarSolicitante from '../FoliosImss/Agregar_Sol';
-import AgregarEstado from '../FoliosImss/Agrgar_Estado';
-import CardSeguimientoPriv from './CardSeguimientoPriv';
-import AsignarUnidad from '../FoliosImss/AsignarUnidad';
-import Seguimiento from '../FoliosImss/Seguimiento';
 import CargarCotizaciones from './CargarCotcizaciones';
-import AsignarUnidadPriv from './AsignarUnidadPriv';
 import SeguimientoPriv from './SeguimientoPriv';
 import KPIUnidades from '../../components/KPIUnidades';
 import Sidebar from '../../components/Sidebar';
-
-const ESTADOS_MAPA = {
-  'EN_SERVICIO': { label: 'Activo', color: 'text-green-400 dark:text-emerald-500', bg: 'bg-emerald-500', pulse: 'animate-pulse' },
-  'EN_PROCESO': { label: 'Activo', color: 'text-green-400 dark:text-emerald-500', bg: 'bg-emerald-500', pulse: 'animate-pulse' },
-  'FINALIZADO': { label: 'Finalizado', color: 'text-red-400 dark:text-red-600', bg: 'bg-red-500', pulse: '' },
-  'NUEVO':  { label: 'Pendiente', color: 'text-amber-500', bg: 'bg-amber-500', pulse: '' },
-}
+import CardSeguimientoGen from '../../components/Card_seg_asign_gen/CardSeguimientoGen';
+import { getCotizaciones, getPrivados, getServiciosPrivados, getUltimoFolioCotizacion, registrarCotizacion } from '../../services/privadosservice';
+import { getServicios } from '../../services/serviciosService';
+import ConfirmarServicioPriv from './ConfirmarServicioPriv';
+import ReportePrivados from './ReportePrivados';
+import * as htmlToImage from 'html-to-image';
+import ReporteSolPriv from './ReporteSolPriv';
+import Notificacion_2 from '../../Sonidos/Notificacion_2.mp3';
 
 const Traslados_Tipos = [
     "Local",
@@ -29,126 +21,365 @@ const Traslados_Tipos = [
     "Foráneo-Foráneo"
 ];
 
-const Prioridad = [
-    "Urgente",
-    "Inmediata",
-    "Código Infarto",
-    "Código mater",
-    "Progrmado"
-];
+const initialFormData = {
+    //Servicios
+    folio: '',
+    fecha_creacion: '',
+    hora_creacion:'',
+    nombre_solicitante: '',
+    contacto_solicitante: '',
+    observaciones: '',
 
-const NavItem = ({ icon: Icon, label, color, darkMode, onClick }) => {
-  return (
-    <button 
-      onClick={onClick}
-      className={`flex items-center gap-3 w-full p-2.5 rounded-xl transition-all duration-300 group cursor-pointer
-        ${darkMode ? 'text-gray-400 hover:text-white' : 'text-gray-500 hover:bg-gray-50'}`}
-      style={{ '--nav-color': color }}
-    >
-      <div className="p-1.5 rounded-lg transition-colors duration-300 group-hover:bg-[var(--nav-color)]/10">
-        <Icon 
-          className="w-5 h-5 shrink-0 transition-transform duration-300 group-hover:scale-110" 
-          style={{ color: color }} 
-        />
-      </div>
-      <span className="truncate whitespace-nowrap text-sm font-medium">
-        {label}
-      </span>
-    </button>
-  );
+    //servicios_costos
+    tipo_traslado: '',
+    id_servicio_prestado: '',
+    nombre_servicio: '',
+    precio_base: '',
+    tiempo_espera: '',
+    costo_hora: '',
+    costo_km: '',
+    costo_espera: '',
+    horas_espera: '',
+
+    //adicionales
+    honorario_med: '',
+    costo_honorario: '',
+    nombre_honorario: '',
+    req_especiales: '',
+    extras: '',
+    observaciones_adicionales: '',
+    pol_cancelacion: '',
+    total: '',
+    
+    //paciente
+    diagnostico: '',
+
+    //destinos
+    lugar_origen: '',
+    lugar_destino: '',
+    observaciones_destinos: '',
+    km_estimados: '',
+    cotizacion_km: '',
+
+    folio_cotizacion:'',
+
 };
 
 
 const MainPrivados = () => {
-  const navigate = useNavigate();
-  const [darkMode, setDarkMode] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const savedTheme = localStorage.getItem('app-theme');
-    if (savedTheme === 'dark') return true;
-    if (savedTheme === 'light') return false;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
-  });
-  
-  const [hora, setHora] = useState(new Date().toLocaleTimeString());
-  const[fecha, setFecha] =useState(new Date().toLocaleDateString('es-MX', {weekday:'long', year:'numeric', month:'long', day: 'numeric'}));
-  const [db, setDb] = useState(null);
-  const [cargando, setCargando] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [serviciosHoy, setServiciosHoy] = useState([]);
-  const setTheme = (isDark) => {
-    localStorage.setItem('app-theme', isDark ? 'dark' : 'light');
-    setDarkMode(isDark);
-  };
-  const toggleTheme = () => setTheme(!darkMode);
-  const [mostrarRecursos, setMostrarRecursos] = useState(false);
-  const [listaSolicitantes, setListaSolicitantes] = useState([]);
-  const [SolicitanteNombre, setSolicitanteNombre] = useState('');
-  const [contactoSolicitante, setContactoSolicitante] = useState('');
-  const [Diagnostico, setDiagnostico] = useState('');
-  const [traslado, setTraslado] = useState('');
-  const [tipoServicio, setTipoServicio] = useState('');
-  const [PrecioBase, setPrecioBase] = useState('');
-  const [tiempoEspera, setTiempoEspera] = useState('');
-  const [costoHora, setCostoHora] = useState('');
-  const [costoKm, setCostoKm] = useState('');
-  const [puntoOrigen, setPuntoOrigen] = useState('');
-  const [puntoDestino, setPuntoDestino] = useState('');
-  const [mostrarMapa, setMostrarMapa] = useState(false);
-  const [distancia, setDistancia] = useState('');
-  const [precioDistancia, setPrecioDistancia] = useState('');
-  const [honorario, setHonorario] = useState('');
-  const [costoHonorario, setCostoHonorario] = useState('');
-  const [requisitosEspeciales, setRequisitosEspeciales] = useState('');
-  const [datosInlcuye, setDatosIncluye] = useState('');
-  const [observaciones, setObservaciones] = useState('');
-  const [Cancelacion, setCancelacion] = useState('');
-  const [cotisacionTotal, setCotisacionTotal] = useState('');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isEstadoOpen, setIsEstadoOpen] = useState(false);
-  const [cotSeleccionada, setCotSeleccionada] = useState('');
 
+    const navigate = useNavigate();
 
-  const [fechaNacimiento, setFechaNacimiento] = useState('');
-  const [edadPaciente, setEdadPaciente] = useState('');
-  const [listaServicios, setListaServicios] = useState([]); 
-  const [prioridadSelec, setPrioridadSelect] = useState('');
-  const [nombre, setNombre] = useState('');
-  const [numeross, setNumeroSs] =useState('');
-  const [CamaHab, setCamaHab] = useState('');
-  const [aceptacion, setAceptacion] = useState('');
-  const [lugarOrigen, setLugarOrigen] = useState('');
-  const [lugarDestino, setLugarDestino] = useState('');
-  const [catalogoHospital, setCatalogoHospital] = useState([]);
-  const [SugerenciasOrig, setSugerenciasOrig] = useState(false);
-  const [SugerenciasDest, setSugerenciasDest] = useState(false);
-  const [NombreReceptor, setNombreReceptor] = useState('');
-  const [ContactoRecept, setContactoRecept] = useState('');
-  const [idOrigen, setIdOrigen] = useState('');
-  const [idDestino, setIdDestino] = useState('');
-  const [IdServicio, setIdServicio] =useState('');
-  const [NotaPac, setNotaPac] = useState('');
-  const [servicioSeleccionado, setServicioSeleccionado] = useState(null);
-  const [tipoModalAbierto, setTipoModalAbierto] = useState(null);
-
-  const fechaHoy = new Date().toLocaleDateString('es-MX', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
+    const [darkMode, setDarkMode] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        const savedTheme = localStorage.getItem('app-theme');
+        if (savedTheme === 'dark') return true;
+        if (savedTheme === 'light') return false;
+        return window.matchMedia('(prefers-color-scheme: dark)').matches;
     });
-    const handleNavigation = (ruta) => {
-        navigate(ruta); 
-        setSidebarOpen(false);
-  };
+  
+    
+    const [cargando, setCargando] = useState(true);
+    const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const abrirModalSeguimiento = (servicio, tipo) => {
-    setServicioSeleccionado(servicio);
-    setTipoModalAbierto(tipo);
-  };
+    const setTheme = (isDark) => {
+        localStorage.setItem('app-theme', isDark ? 'dark' : 'light');
+        setDarkMode(isDark);
+    };
 
-  const usuarioLogueado = localStorage.getItem('user_name') || 'Usuario Invitado';
-  const IdUsuario = localStorage.getItem('user_id') || 'Usuario Invitado';
+    const toggleTheme = () => setTheme(!darkMode);
+    const [mostrarRecursos, setMostrarRecursos] = useState(false);
+    const [mostrarMapa, setMostrarMapa] = useState(false);
+    const [Cancelacion, setCancelacion] = useState('');
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isEstadoOpen, setIsEstadoOpen] = useState(false);
 
-  const formatearMoneda = (valor) => {
+    const [servicioSeleccionado, setServicioSeleccionado] = useState(null);
+    const [tipoModalAbierto, setTipoModalAbierto] = useState(null);
+
+
+    const [formData, setFormData] = useState(initialFormData);
+
+    const [datosPrivados, setDatosPrivados] = useState([]);
+    const [servicios, setServicios] = useState([]);
+    const [cotizaciones, setCotizaciones] = useState([]);
+    const [cotizacionSeleccionada, setCotizacionSeleccionada] = useState(null);
+    const [serviciosPrivados, setServiciosPrivados] = useState([]);
+    const [reportePrivado, setReportePrivado] = useState(false);
+
+    const hojaRef = useRef(null);
+    const [copiando, setCopiando] = useState(false);
+
+    const [filtroFecha, setFiltroFecha] = useState('GUARDIA_ACTUAL');
+    const [filtroEstatus, setFiltroEstatus] = useState('TODOS');
+    const [filtroFolio, setFiltroFolio] = useState('');
+
+
+    const limpiarCampos = () => {
+        setFormData(initialFormData);
+    };
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+
+        setFormData(prev => {
+            const nuevoForm = {
+                ...prev,
+                [name]: value
+            };
+
+            if (name === 'tipo_traslado' && value === 'Local') {
+                nuevoForm.km_estimados = '';
+                nuevoForm.cotizacion_km = '';
+            }
+
+            return nuevoForm;
+        });
+    };   
+
+    const objetoPrivados = datosPrivados[0];
+
+    const siguienteNumero = objetoPrivados?.ultimo_numero + 1;
+
+    const folioAutomatico = `${objetoPrivados?.clave}-${objetoPrivados?.año}-${String(siguienteNumero).padStart(4, "0")}`;
+
+    const handleServicioChange = (e) => {
+
+        const idServicioPrestado = e.target.value;
+
+        if (!idServicioPrestado) {
+            setFormData(prev => ({
+                ...prev,
+                id_servicio_prestado: '',
+                nombre_servicio: '',
+                precio_base: '',
+                tiempo_espera: '',
+                costo_hora: '',
+                costo_km: '',
+                costo_espera: '',
+                horas_espera: '',
+                extras: ''
+            }));
+
+            return;
+        }
+
+        const servicioEncontrado =  servicios.findLast(
+            item => String(item.id_servicio_prestado) === String(idServicioPrestado)
+        );
+
+        if (!servicioEncontrado) {
+            return;
+        }
+
+        setFormData(prev => ({
+            ...prev,
+            id_servicio_prestado: idServicioPrestado,
+            nombre_servicio: servicioEncontrado.nombre,
+            
+            precio_base: formatearMoneda(servicioEncontrado.costo_base ?? ''),
+            costo_hora: formatearMoneda(servicioEncontrado.costo_espera ?? ''),
+            costo_km: formatearMoneda(servicioEncontrado.costo_km ?? ''),
+            tiempo_espera: servicioEncontrado.horas_espera ?? '',
+
+            extras: servicioEncontrado.extras ?? '',
+        }));
+    };
+
+    const handleHonorarioChange = (e) => {
+
+        const idHonorarioSeleccionado = e.target.value;
+
+        if (!idHonorarioSeleccionado) {
+            setFormData(prev => ({
+                ...prev,
+                honorario_med: '',
+                costo_honorario: ''
+            }));
+
+            return;
+        }
+
+        const servicioEncontrado = servicios.findLast(
+            item => String(item.id_servicio_prestado) === String(idHonorarioSeleccionado)
+        );
+
+        if (!servicioEncontrado) {
+            return;
+        }
+
+        setFormData(prev => ({
+            ...prev,
+            honorario_med: idHonorarioSeleccionado,
+            nombre_honorario: servicioEncontrado.nombre,
+
+
+            costo_honorario: formatearMoneda(servicioEncontrado.costo_base ?? '')
+        }));
+    };
+
+    const fechaHoy = new Date().toLocaleDateString('es-MX', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+        });
+        const handleNavigation = (ruta) => {
+            navigate(ruta); 
+            setSidebarOpen(false);
+    };
+
+    const copiarReporteComoImagen = async () => {
+
+        if (!hojaRef.current) {
+            console.error('No se encontro el reporte para generar la imagen');
+            return;
+        }
+
+        setCopiando(true);
+
+        try {
+
+            const blob = await htmlToImage.toBlob(hojaRef.current, {
+                cacheBust: true,
+                backgroundColor:'#ffffff',
+                pixelRatio: 3,
+            });
+
+            if (!blob) {
+                throw new Error('No se pudo generar la imagen');
+            }
+
+            try {
+                const item = new ClipboardItem({
+                    'image/png':blob
+                });
+
+                await navigator.clipboard.write([item]);
+
+                alert('Imagen copiado al portapapeles');
+
+            } catch (clipError) {
+
+                console.warn(
+                    'No se pudo copiar al portapapeles. Se descargará la imagen',
+                    clipError
+                );
+
+                const link = document.createElement('a');
+
+                link.download = `Reporte-${formData.folio || 'Privado'}.png`;
+                link.href = URL.createObjectURL(blob);
+
+                link.click();
+
+                URL.revokeObjectURL(link.href);
+
+                alert(
+                    'No fue posible copiar la imagen. Se descargó automáticamente.'
+                );
+            }
+
+        } catch (error) {
+
+            console.error('Error al generar imagen:', error);
+
+            alert('No se pudo generar la imagen del reporte.');
+
+        } finally {
+
+            setCopiando(false);
+        }
+    };
+
+    const formularioSuficientementeCompleto = () => {
+
+        const camposPrincipales = [
+            formData.nombre_solicitante,
+            formData.contacto_solicitante,
+            formData.diagnostico,
+            formData.tipo_traslado,
+            formData.id_servicio_prestado,
+            formData.lugar_origen,
+            formData.lugar_destino,
+        ];
+
+        const camposLlenos = camposPrincipales.filter(
+            campo => 
+                campo !== null &&
+                campo !== undefined &&
+                String(campo).trim() !== ''
+        ).length;
+
+        if (camposLlenos < 5){
+            return false;
+        }
+
+        if (formData.tipo_traslado !== 'Local') {
+            if (
+                !formData.km_estimados ||
+                !formData.costo_km ||
+                !formData.cotizacion_km
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    };
+
+    const abrirModalSeguimiento = (servicio, tipo) => {
+        setServicioSeleccionado(servicio);
+        setTipoModalAbierto(tipo);
+    };
+
+    const obtenerDatosConfirmacion = () => {
+    
+
+        const servicioEncontrado = servicios.find(
+            item =>
+                String(item.id_servicio_prestado) === 
+                String(formData.id_servicio_prestado)
+        )
+        
+        return {
+
+            folio_cotizacion: cotizacionSeleccionada?.folio_cotizacion || null,
+
+            nombre_sol: formData.nombre_solicitante,
+            contacto_sol: formData.contacto_solicitante,
+
+            id_servicio_prestado: formData.id_servicio_prestado,
+            nombre_servicio: servicioEncontrado?.nombre ||'',
+
+            tipo_traslado: formData.tipo_traslado,
+
+            origen: formData.lugar_origen,
+            destino: formData.lugar_destino,
+
+            med_honorario: formData.honorario_med || null,
+
+            padecimiento: formData.diagnostico,
+            requisitos: formData.req_especiales,
+            observaciones: formData.observaciones_adicionales,
+
+            precio_base: formData.precio_base,
+            costo_hora: formData.costo_hora,
+            costo_km: formData.costo_km,
+            tiempo_espera: formData.tiempo_espera,
+
+            km_estimados: formData.km_estimados,
+            cotizacion_km: formData.cotizacion_km,
+
+            extras: formData.extras,
+            costo_honorario: formData.costo_honorario,
+
+            total: formData.total,
+
+            es_cotizacion: !!cotizacionSeleccionada
+        };
+    };
+
+    const formatearMoneda = (valor) => {
         if (valor === null || valor === undefined || valor === '') return '';
         
         const limpio= valor.toString().replace(/[^\d.]/g, '');
@@ -164,1203 +395,1534 @@ const MainPrivados = () => {
         }).format(numero);
     };
 
-  const calculadoraPrecios = () => {
-    // Convertimos a número de forma segura eliminando basura de texto
-    const kmStr = distancia ? distancia.toString().replace(/[^\d.]/g, '') : "0";
-    const costoStr = costoKm ? costoKm.toString().replace(/[^\d.]/g, '') : "0";
-    
-    const km = parseFloat(kmStr) || 0;
-    const costo = parseFloat(costoStr) || 0; 
+    const calculadoraPrecios = () => {
 
-    if (km > 0 && km < 10) {
-        setPrecioDistancia("Traslado contemplado como local");
-    } else if (km >= 10) {
-        const total = km * costo;
-        setPrecioDistancia(formatearMoneda(total));
-    } else {
-        setPrecioDistancia("");
-    }
-  };
-
-  const calculadoraTotal = () => {
-    const extraerNumero = (v) => parseFloat(v?.toString().replace(/[^\d.]/g, '')) || 0;
-
-    const Dis = extraerNumero(precioDistancia);
-    const Bas = extraerNumero(PrecioBase);
-    const Hon = extraerNumero(costoHonorario);
-
-    const subTot = Dis + Bas + Hon;
-    
-    
-    if (subTot === 0) {
-        setCotisacionTotal('');
-        return;
-    }
-
-    const TotalDef = Math.ceil(subTot / 100) * 100;
-    setCotisacionTotal(formatearMoneda(TotalDef));
-};
-
-   const limpiarFormulario = async() =>{
-        setSolicitanteNombre('');
-        setContactoSolicitante('');
-        setDiagnostico('');
-        setTraslado('');
-        setTipoServicio('');
-        setPrecioBase('');
-        setTiempoEspera('');
-        setCostoHora('');
-        setCostoKm('');
-        setDatosIncluye('');
-        setPuntoOrigen('');
-        setPuntoDestino('');
-        setDistancia('');
-        setPrecioDistancia('');
-        setHonorario('');
-        setCostoHonorario('');
-        setRequisitosEspeciales('');
-        setDatosIncluye('');
-        setObservaciones('');
-        setCancelacion('');
-        setCotisacionTotal('');
-    
-        alert("Formulario Limpio")
-   };
-
-   const GuardarCotizacion = async () =>{
-        const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
-        const idunico = `COT-${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
-        const ahora = new Date();
-        const opcionesHora = { 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        second: '2-digit', 
-        hour12: false 
-        };
-
-            // Construimos la cadena: "16/4/2026 19:40:51"
-            const fechaCorta = ahora.toLocaleDateString('es-MX'); // 16/4/2026
-            const hora24 = ahora.toLocaleTimeString('es-MX', opcionesHora); // 19:40:51
-    
-            const fechaHoraUnificada = `${fechaCorta} ${hora24}`;
-        
-        const RegistroDatos = {
-            targetSheet: "OPS_PRIVADOS_COTIZACIONES",
-            "id_cotizacion": idunico,
-            "folio_cotizacion": folioSugerido,
-            "fecha": new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }),
-            "solicitante_nombre": SolicitanteNombre,
-            "contacto_numero": contactoSolicitante,
-            "paciente_diagnostico": Diagnostico,
-            "tipo_traslado": traslado,
-            "tipo_servicio": tipoServicio,
-            "precio_base":  PrecioBase,
-            "tiempo_cortesia": tiempoEspera,
-            "costo_hora": costoHora,
-            "origen": puntoOrigen,
-            "destino": puntoDestino,
-            "km_totales": distancia,
-            "costo_km": costoKm,
-            "total_km": precioDistancia,
-            "honorarios": honorario,
-            "costo_honorarios": costoHonorario,
-            "requisitos": requisitosEspeciales,
-            "incluye": datosInlcuye,
-            "observaciones": observaciones,
-            "total_cotizado": cotisacionTotal,
-            "estatus_cotizacion": "COT",
-            "created_at": fechaHoraUnificada,
-            "created_by_id": IdUsuario,
-            "created_by_nombre": usuarioLogueado,
-            "updated_at": fechaHoraUnificada,
-            "updated_by_id": IdUsuario,
-            "updated_by_nombre": usuarioLogueado            
+        if (formData.tipo_traslado === 'Local') {
+            setFormData(prev => ({
+                ...prev,
+                cotizacion_km: ''
+            }));
+            return;
         }
+        
+        const distancia = formData.km_estimados;
+        const costoKm = formData.costo_km;
+
+        const KmStr = distancia 
+            ? distancia.toString().replace(/[^\d.]/g, '') 
+            : "0";
+
+        const costoStr = costoKm 
+            ? costoKm.toString().replace(/[^\d.]/g, '') 
+            : "0";
+
+        const km = parseFloat(KmStr) || 0;
+        const costo = parseFloat(costoStr) || 0;
+
+        let resultado = "";
+
+        if (km > 0) {
+            const total = km * costo;
+            resultado = formatearMoneda(total);
+        }
+
+        setFormData((prev) => ({
+            ...prev,
+            cotizacion_km: resultado
+        }));
+
+    };
+
+    const calculadoraTotal = () => {
+        const extraerNumero = (v) => parseFloat(v?.toString().replace(/[^\d.]/g, '')) || 0;
+
+        const Dis = extraerNumero(formData.cotizacion_km);
+        const Bas = extraerNumero(formData.precio_base);
+        const Hon = extraerNumero(formData.costo_honorario);
+
+        const subTot = Dis + Bas + Hon;
+        
+        
+        if (subTot === 0) {
+            setFormData((prev) => ({
+                ...prev,
+                total: '$0.00'
+            }))
+            return;
+        }
+
+        const TotalDef = Math.ceil(subTot / 100) * 100;
+        setFormData((prev) => ({
+            ...prev,
+            total: formatearMoneda(TotalDef)
+        }))
+    };
+
+
+    const generarFolioCotizacion = (ultimoFolio) => {
+
+        const añoActual = new Date().getFullYear();
+
+        if (!ultimoFolio) {
+            return `COT-${añoActual}-0001`;
+        }
+
+        const partes = String(ultimoFolio).split('-');
+
+        const añoFolio = parseInt(partes[1], 10);
+        const numeroFolio = parseInt(partes[2], 10);
+
+        if (isNaN(añoFolio) || isNaN(numeroFolio)) {
+            return `COT-${añoActual}-0001`;
+        }
+
+        if (añoFolio !== añoActual) {
+            return `COT-${añoActual}-0001`;
+        }
+
+        return `COT-${añoActual}-${String(numeroFolio + 1).padStart(4, '0')}`;
+    };
+
+    const cargarFolioCotizacion = async () => {
+        
+        try {
+
+            const data = await getUltimoFolioCotizacion();
+
+            if (!data.success) {
+                console.error('No se pudo encontrar el folio');
+                return;
+            }
+
+            const ultimoFolio = data.folio_cot?.[0]?.folio_cotizacion || null;
+
+            const nuevofolio = generarFolioCotizacion(ultimoFolio);
+
+            setFormData(prev => ({
+                ...prev,
+                folio_cotizacion: nuevofolio
+            }));
+        } catch (error) {
+
+            console.error('Error obteniendo folio de cotizacion:', error);
+        }
+    };
+
+    const GuardarCotizacion = async () =>{
 
         try {
-            await fetch(URL_API, {
-                method: 'POST',
-                mode: 'no-cors', // Google Apps Script suele requerir esto si no hay proxy
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(RegistroDatos)
-            });
 
-            alert("Cotización guardada y formulario limpio.");
-            limpiarFormulario();
-            setCotSeleccionada('');
-            setTimeout(() => {
-            refrescarDatos();
-        }, 500);
+            const datosCotizacion = {
+                folio_cotizacion: formData.folio_cotizacion,
+                fecha_cotizacion: new Date(),
+
+                nombre_sol: formData.nombre_solicitante,
+                contacto_sol: formData.contacto_solicitante,
+
+                id_servicio_prestado: formData.id_servicio_prestado,
+                tipo_traslado: formData.tipo_traslado,
+                origen: formData.lugar_origen,
+                destino: formData.lugar_destino,
+
+                med_honorario: formData.honorario_med || null,
+                padecimiento: formData.diagnostico,
+                requisitos: formData.req_especiales,
+                observaciones: formData.observaciones_adicionales
+            };
+
+
+            const data = await registrarCotizacion(datosCotizacion);
+
+            if (data.success) {
+
+                alert('Cotzacion registrada correctamente');
+
+                limpiarCampos();
+
+                cargarCotizaciones();
+
+                await cargarFolioCotizacion();
+
+            };
 
         } catch (error) {
-            console.error("Error de red:", error);
-            alert("Error al intentar conectar con el servidor.");
-        }
 
-   }
+            console.error('Error al guardar cotizacion:', error);
 
-   const CargarRegistro = (cotizacion) => {
-        const Foliocot=(cotizacion.folio_cotizacion || '');
+            alert(error.message || 'Error al guardar cotizacion');
+        }            
+    };
 
-        console.log("Se ha cargado el Folio: ", Foliocot);
+    const CargarRegistro = (cotizacion) => {
+        
+        alert('Cotizacion cargada:', cotizacion.folio_cotizacion);
 
-        setCotSeleccionada(Foliocot);
+        const servicioEncontrado = servicios.find(
+            item => 
+                String(item.id_servicio_prestado) ===
+                String(cotizacion.id_servicio_prestado)
+        );
 
-        // Seteamos los estados individuales con los datos de la cotización
-        setSolicitanteNombre(cotizacion.solicitante_nombre || '');
-        setContactoSolicitante(cotizacion.contacto_numero || '');
-        setDiagnostico(cotizacion.paciente_diagnostico || '');
-        setTraslado(cotizacion.tipo_traslado || '');
-        setTipoServicio(cotizacion.tipo_servicio || '');
-        setPrecioBase(formatearMoneda(cotizacion.precio_base || 0));
-        setTiempoEspera(cotizacion.tiempo_cortesia || '');
-        setCostoHora(formatearMoneda(cotizacion.costo_hora || 0));
-        setPuntoOrigen(cotizacion.origen || '');
-        setPuntoDestino(cotizacion.destino || '');
-        setDistancia(cotizacion.km_totales || '');
-        setCostoKm(formatearMoneda(cotizacion.costo_km || 0));
-        setPrecioDistancia(formatearMoneda(cotizacion.total_km || 0));
-        setHonorario(cotizacion.honorarios || '');
-        setCostoHonorario(formatearMoneda(cotizacion.costo_honorarios || 0));
-        setRequisitosEspeciales(cotizacion.requisitos || '');
-        setDatosIncluye(cotizacion.incluye || '');
-        setObservaciones(cotizacion.observaciones || '');
-        setCotisacionTotal(formatearMoneda(cotizacion.total_cotizado || 0));
+        const honorarioEncontrado = servicios.find(
+            item =>
+                String(item.id_servicio_prestado) ===
+                String(cotizacion.med_honorario)
+        );
 
-        // Cerramos el modal
+        setFormData(prev => ({
+                ...prev,
+                nombre_solicitante: cotizacion.nombre_sol || '',
+                contacto_solicitante: cotizacion.contacto_sol || '',
+
+                tipo_traslado: cotizacion.tipo_traslado || '',
+
+                lugar_origen: cotizacion.origen || '',
+                lugar_destino: cotizacion.destino || '',
+
+                diagnostico: cotizacion.padecimiento || '',
+                req_especiales: cotizacion.requisitos || '',
+                observaciones_adicionales: cotizacion.observaciones || '',
+
+                id_servicio_prestado: cotizacion.id_servicio_prestado || '',
+                nombre_servicio: servicioEncontrado.nombre || '',
+
+                precio_base: servicioEncontrado
+                    ? formatearMoneda(servicioEncontrado.costo_base ?? '')
+                    : '',
+                
+                costo_hora: servicioEncontrado
+                    ? formatearMoneda(servicioEncontrado.costo_espera ?? '')
+                    : '',
+                
+                costo_km: servicioEncontrado
+                    ? formatearMoneda(servicioEncontrado.costo_km ?? '')
+                    : '',
+                
+                tiempo_espera: servicioEncontrado
+                    ? servicioEncontrado.horas_espera ?? ''
+                    : '',
+                
+                extras: servicioEncontrado
+                    ? servicioEncontrado.extras ?? ''
+                    : '',
+                
+                             
+                
+                honorario_med: cotizacion.med_honorario || '',
+                nombre_honorario: honorarioEncontrado?.nombre || '',
+
+                costo_honorario: honorarioEncontrado
+                    ? formatearMoneda(honorarioEncontrado.costo_base ?? '')
+                    : ''                
+            }));
+        
+        setCotizacionSeleccionada(cotizacion);
         setIsModalOpen(false);
    };
 
 
-   const handleEnviarRegistro = async () => {
-        const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
-        // Generar un ID único simple para id_imss (similar al de tu imagen)
-        const idUnico = `IMSS-${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
-        const idunicoBitacora = `BIT-${Math.random().toString(16).slice(2, 10).toUpperCase()}`;
+    const obtenerFechaHoraServicio = (fechaCreacion, hora) => {
+
+        if (!fechaCreacion || !hora) return null;
+
+        const fecha = new Date(fechaCreacion);
+
+        if (isNaN(fecha.getTime())) {
+            return null;
+        }
+
+        const [horas, minutos, segundos] = hora.split(':').map(Number);
+
+        fecha.setHours(
+            horas,
+            minutos,
+            segundos || 0,
+            0
+        );
+
+        return fecha;
+    };
+
+    const obtenerGuardiaActual = () => {
+
         const ahora = new Date();
-        const opcionesHora = { 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        second: '2-digit', 
-        hour12: false 
-        };
 
-            // Construimos la cadena: "16/4/2026 19:40:51"
-            const fechaCorta = ahora.toLocaleDateString('es-MX'); // 16/4/2026
-            const hora24 = ahora.toLocaleTimeString('es-MX', opcionesHora); // 19:40:51
-    
-            const fechaHoraUnificada = `${fechaCorta} ${hora24}`;
+        const inicioGuardia = new Date(ahora);
+        inicioGuardia.setHours(7, 0, 0, 0);
 
-        const datosARegistrar = {
-            targetSheet: "OPS_IMSS", // Indicamos a qué tabla va
-            "id_imss": idUnico,
-            "folio_imss": folioSugerido,
-            "fecha": new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-            "h_activacion": new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            "id_solicitante": datosSolicitante.id,
-            "solicitante_nombre": datosSolicitante.nombre,
-            "contacto_numero": datosSolicitante.telefono,
-            "nombre_receptor": NombreReceptor,
-            "codigo_aceptacion": aceptacion,
-            "paciente_nombre": nombre,
-            "paciente_fecha_nacimiento": fechaNacimiento,
-            "paciente_edad": edadPaciente,
-            "paciente_nss": numeross,
-            "paciente_habitacion": CamaHab,
-            "paciente_diagnostico": Diagnostico,
-            "paciente_nota": NotaPac,
-            "id_hospital_origen": idOrigen,
-            "hospital_origen": lugarOrigen,
-            "id_hospital_destino": idDestino,
-            "hospital_destino": lugarDestino,
-            "id_tipo_servicio": IdServicio,
-            "tipo_servicio": tipoServicio,
-            "tipo_traslado": traslado,
-            "estatus_clave": "NUEVO",
-            "estatus_nombre": "Nuevo",
-            "estatus_visual": "pending",
-            "prioridad": prioridadSelec,
-            "activo": "TRUE",
-            "finalizado": "FALSE",
-            "created_at": fechaHoraUnificada,
-            "created_by_id": IdUsuario,
-            "updated_at": fechaHoraUnificada,
-            "updated_by_id": IdUsuario,
-            "updated_by_nombre": usuarioLogueado            
-        };
-
-        const registrarBitacora={
-          targetSheet: "OPS_IMSS_BITACORA", // Indicamos a qué tabla va
-          "id_bitacora": idunicoBitacora,
-          "id_imss": idUnico,
-          "fecha": new Date().toLocaleString(),
-          "hora": new Date().toLocaleTimeString(),
-          "accion": 'CREACIÓN DE FOLIO',
-          "comentario": 'Solicitud del Imss creada',
-          "estatus": "NUEVO",
-          "created_by_id": IdUsuario 
-        };
-
-        try {
-            await fetch(URL_API, {
-                method: 'POST',
-                mode: 'no-cors', // Google Apps Script suele requerir esto si no hay proxy
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(datosARegistrar)
-            });
-
-            await fetch(URL_API, {
-                method: 'POST',
-                mode: 'no-cors', // Google Apps Script suele requerir esto si no hay proxy
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(registrarBitacora)
-            });
-
-            // Al usar no-cors, no podemos leer el JSON de respuesta, 
-            // así que ejecutamos la limpieza inmediatamente después de que termine la petición.
-            alert("Registro guardado y formulario limpio.");
-            setIsEstadoOpen(false);
-            limpiarCampos();
-            setTimeout(() => {
-            refrescarDatos();
-        }, 500);
-
-        } catch (error) {
-            console.error("Error de red:", error);
-            alert("Error al intentar conectar con el servidor.");
+        if (ahora < inicioGuardia) {
+            inicioGuardia.setDate(
+                inicioGuardia.getDate()
+            );
         }
+
+        const finGuardia = new Date(inicioGuardia);
+
+        finGuardia.setDate(
+            finGuardia.getDate() + 1
+        );
+
+        return {
+            inicio: inicioGuardia,
+            fin: finGuardia
+        };
     };
 
-    const handleSaveSeguimiento = (datosActualizados) => {
-        // 1. Actualizamos el estado 'db' que es la fuente de verdad
-        setDb(prevDb => {
-            if (!prevDb) return prevDb;
-            return {
-                ...prevDb,
-                servicios_imss: prevDb.servicios_imss.map(s => 
-                    s.folio_imss === datosActualizados.folio_imss ? { ...s, ...datosActualizados } : s
-                )
-            };
-        });
-    };
 
-  
-  const refrescarDatos = useCallback(async () => {
-        const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
-        try {
-            const res = await fetch(URL_API);
-            const data = await res.json();
-            setDb(data); // Esto actualizará automáticamente el folioSugerido gracias al useMemo
-            
-            // Actualizar también las listas si es necesario
-            setListaSolicitantes(data.solicitantes || []);
-            setCatalogoHospital(data.hospitales_cat || []);
-            console.log("Datos actualizados y folio recalculado");
-        } catch (err) {
-            console.error("Error al refrescar:", err);
+    const estadosActivos = [
+        'NUEVO',
+        'ASIGNADO',
+        'EN_CAMINO',
+        'EN_SITIO',
+        'EN_TRASLADO',
+        'EN_DESTINO',
+        'EN_TRASLADO',
+        'EN_SITIO',
+        'EN_BASE'
+    ];
+
+    const estadosInactivos = [
+        'FIN_SERVICIO',
+        'CANCELADO'
+    ];
+
+
+    const serviciosVisibles = useMemo(() => {
+
+        if (!serviciosPrivados || serviciosPrivados.length === 0) {
+            return [];
         }
-    }, []);  
 
-    const asignacionActiva = useMemo(() => {
-    if (!db?.asignaciones || !servicioSeleccionado) return null;
-    
-    // Buscamos en la tabla de asignaciones la que coincida con el folio o unidad
-    return db.asignaciones.find(asig => 
-        asig.id_asignacion === servicioSeleccionado.id_asignacion || 
-        asig.unidad_clave === servicioSeleccionado.unidad_clave
-    );
-    }, [db?.asignaciones, servicioSeleccionado]);
+        const { inicio, fin } = obtenerGuardiaActual();
 
-    const serviciosImssHoy = useMemo(() => {
-        if (!db || !db.servicios_imss) return [];
+        const folioBuscado = filtroFolio.trim().toLowerCase();
 
-        // 1. Obtenemos la fecha de hoy en un formato estándar (DD/MM/YYYY)
-        // Usamos 'en-GB' para asegurar el formato día/mes/año sin partes de texto
-        const hoyCorta = new Date().toLocaleDateString('en-GB'); 
+        return serviciosPrivados.filter((servicio) => {
 
-        return db.servicios_imss.filter(servicio => {
-            if (!servicio.fecha) return false;
 
-            let fechaServicioNormalizada;
-            
-            try {
-                const d = new Date(servicio.fecha);
-                
-                fechaServicioNormalizada = !isNaN(d) ? d.toLocaleDateString('en-GB') : servicio.fecha;
-            } catch {
-                fechaServicioNormalizada = servicio.fecha;
+            if (folioBuscado) {
+                return String(servicio.folio || '')
+                    .toLowerCase()
+                    .includes(folioBuscado);
             }
 
-            const hoy = new Date();
-            const opcionesLargas = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
-            const hoyTextoLargo = hoy.toLocaleDateString('es-ES', opcionesLargas);
+            const estatus = String(
+                servicio.estatus_servicio || ''
+            ).toUpperCase();
 
-            return (
-                fechaServicioNormalizada === hoyCorta || 
-                servicio.fecha.toString().toLowerCase() === hoyTextoLargo.toLowerCase()
+            const esActivo = estadosActivos.includes(estatus);
+
+            const esInactivo = estadosInactivos.includes(estatus);
+
+            if (filtroFecha === 'GUARDIA_ACTUAL') {
+
+                if (esActivo) {
+                    return filtroEstatus === 'TODOS' ||
+                            filtroEstatus === estatus;
+                }
+
+                if (esInactivo) {
+
+                    const fechaActivacion =
+                        obtenerFechaHoraServicio(
+                            servicio.fecha_creacion,
+                            servicio.h_activacion
+                        );
+                    
+                    if (!fechaActivacion) {
+                        return false;
+                    }
+
+                    const perteneceGuardiaActual = 
+                        fechaActivacion >= inicio &&
+                        fechaActivacion < fin;
+
+                    if (!perteneceGuardiaActual) {
+                        return false;
+                    }
+
+                    return filtroEstatus === 'TODOS' ||
+                            filtroEstatus === estatus;
+                }
+
+                return false;
+            }
+
+            const fechaSeleccionada = new Date(
+                `${filtroFecha}T00:00:00`
             );
+
+            if (isNaN(fechaSeleccionada.getTime())) {
+                return false;
+            }
+
+            const diaSiguiente = new Date(
+                fechaSeleccionada
+            );
+
+            diaSiguiente.setDate(
+                diaSiguiente.getDate() + 1
+            );
+
+            const fechaServicio =
+                new Date(servicio.fecha_creacion);
+
+            if (isNaN(fechaServicio.getTime())) {
+                return false;
+            }
+
+            const perteneceFecha =
+                fechaServicio >= fechaSeleccionada &&
+                fechaServicio < diaSiguiente;
+
+            if (!perteneceFecha) {
+                return false;
+            }
+
+            if (
+                filtroEstatus !== 'TODOS' &&
+                estatus !== filtroEstatus
+            ) {
+                return false;
+            }
+
+            return true;
+
         });
-    }, [db]);
-    
+    }, [serviciosPrivados, filtroEstatus, filtroFecha, filtroFolio]);
 
-  const manejarCambiofecha = (e) => {
-    const fechaSeleccionada = e.target.value;
-    setFechaNacimiento(fechaSeleccionada);
-    if (fechaSeleccionada){
-        const hoy = new Date();
-        const cumple = new Date(fechaSeleccionada);
-        let edad = hoy.getFullYear() - cumple.getFullYear();
-        const m = hoy.getMonth() - cumple.getMonth();
-        
-        if (m < 0 || (m === 0 &&  hoy.getDate() < cumple.getDate())) {
-            edad--;
+    const fechasDisponibles = useMemo(() => {
+
+        if (!serviciosPrivados || serviciosPrivados.length === 0) {
+            return [];
         }
-        setEdadPaciente(edad >= 0 ? edad : '');
-    }else {
-        setEdadPaciente('');
-    }
-  }
 
-  const folioSugerido = useMemo(() => {
-    if (!db || !db.privadosCot || !Array.isArray(db.privadosCot)){
-        return "COT-2026-0001";
-    }
+        const fechas = serviciosPrivados
+            .filter(servicio => servicio.fecha_creacion)
+            .map(servicio => {
+                const fecha = new Date(servicio.fecha_creacion);
 
-    const numeros = db.privadosCot.map(item => {
-        const valorFolio = item.folio_cotizacion ? String(item.folio_cotizacion) : "";
-        const partes = valorFolio.split('-');
-        const ultimoSegmento = partes[partes.length - 1];
-        const numero = parseInt(ultimoSegmento, 10);
+                if(isNaN(fecha.getTime())) {
+                    return null;
+                }
+
+                const año = fecha.getFullYear();
+                const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+                const dia = String(fecha.getDate()).padStart(2, '0');
+
+                return {
+                    valor: `${año}-${mes}-${dia}`,
+                    fecha: fecha
+                };
+            })
+            .filter(Boolean);
         
-        return isNaN(numero) ? 0 : numero;
-    });
+        const fechasUnicas = Array.from(
+            new Map(
+                fechas.map(item => [item.valor, item])
+            ).values()
+        );
+        
+        fechasUnicas.sort(
+            (a, b) => b.fecha - a.fecha
+        );
 
-    const maximoActual = numeros.length> 0 ? Math.max(...numeros): 0;
-    const siguiente = (maximoActual + 1).toString().padStart(4, '0');
-    return `COT-2026-${siguiente}`;
-  }, [db]);
+        return fechasUnicas;           
 
-  const sugerenciasFiltradas = useMemo(() => {
-    if (!lugarOrigen || lugarOrigen.length < 2) return [];
-    
-    return catalogoHospital.filter(hosp => 
-        hosp.nombre_hospital?.toLowerCase().includes(lugarOrigen.toLowerCase())
-    ).slice(0, 6); // Solo mostramos las primeras 6 coincidencias
-  }, [lugarOrigen, catalogoHospital]);
-
-  const sugerenciasDestino = useMemo(() => {
-    if (!lugarDestino || lugarDestino.length < 2) return [];
-    return catalogoHospital.filter(hosp => 
-        hosp?.nombre_hospital?.toLowerCase().includes(lugarDestino.toLowerCase())
-    ).slice(0, 6);
-}, [lugarDestino, catalogoHospital]);
+    }, [serviciosPrivados]);
   
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setHora(new Date().toLocaleTimeString());
-    }, 1000);
-    
+  
+    const cargarDatosPrivados = async () => {
 
-    const URL_API = "https://script.google.com/macros/s/AKfycbyvS9cxB5kjuZ3VO3EplAA3xTMJmZS2vj1O5GQzaS0seRKr4L7OiLEyRn14-y66A1CF/exec";
-    fetch(URL_API)
-      .then(res => res.json())
-      .then(data => {
-        setDb(data);
-        const imss= data.servicios_imss || [];
-        const privados = data.servicios_privados || [];
-        const eventos = data.programados || [];
-        const solicitantes = data.solicitantes ||[];
-        setListaSolicitantes(solicitantes);
-        const servicios = data.servicios_cat || [];
-        setListaServicios (servicios);
-        const hospitales = data.hospitales_cat ||[];
-        setCatalogoHospital (hospitales);
-        const combinados = [
-          ...imss.map(s => ({ ...s, tipo: 'IMSS'})),
-          ...privados.map(s => ({ ...s, tipo: 'Privados'})),
-          ...eventos.map(s => ({ ...s, tipo: 'Evento'}))
-        ];
-        setServiciosHoy(combinados);
-        setCargando(false);
-        console.log("Conexión exitosa:", data);        
-      })
-      .catch(err => {
-        console.error("Error de conexion:", err);
-        setCargando(false);
-      });
+        try {
 
-    const intervalo = setInterval(() => {
-        refrescarDatos();
-    }, 20000); 
+            const data = await getPrivados();
 
-    calculadoraPrecios();
-    calculadoraTotal();
-
-    return () => {
-      clearInterval(timer);
-      clearInterval(intervalo);
+            if (data.success) {
+                setDatosPrivados(data.datos_priv);
+            }
+        } catch (error) {
+            console.error(error);
+        }
     };
 
-  }, [refrescarDatos, distancia, costoKm, precioDistancia, PrecioBase, costoHonorario]);
+    const cargarServicioPrestado = async () => {
 
-  return (
-    <div className={`flex min-h-screen transition-colors duration-500 ${darkMode ? 'dark bg-[#050a18] text-white' : 'bg-white text-gray-900'}`}>
-      
-        <Sidebar
-          darkMode={darkMode}
-          sidebarOpen={sidebarOpen}
-          setSidebarOpen={setSidebarOpen}
-        />
-
-        {/* CONTENIDO PRINCIPAL*/}
-        <main className="flex-1 flex flex-col min-w-0 lg:ml-56 sm:lg:ml-64 w-full">
+        try {
             
-            <header className={`sticky top-0 z-20 flex justify-between items-center p-3 sm:p-4 md:p-6 transition-colors duration-500 border-b ${
-            darkMode ? 'bg-[#050a18]/80 border-gray-800 backdrop-blur-md': 'bg-white/80 border-gray-100 backdrop-blur-md'
-            }`}>
-                <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-                    <button onClick={() => setSidebarOpen(true)}
-                    className={`p-2 rounded-lg sm:rounded-xl border-2 lg:hidden shrink-0  ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
-                        <Menu className="w-4 h-4 sm:w-5 h-5" />
-                    </button>
+            const data = await getServicios();
 
-                    <div className="min-w-0">
-                    <h2 className={`text-lg sm:text-2xl md:text-3xl font-bold truncate ${darkMode ? 'text-white' : 'text-gray-950'}`}>Servicios Privados</h2>
-                    <p className={`text-xs sm:text-sm ${darkMode ? 'text-gray-200' : 'text-gray-950'}`}>Particulares y Convenios directos</p>
-                    </div>  
-                </div>
+            if (data.success) {
+                const serviciosFiltrados = data.service.filter(
+                    (servicio) => servicio.id_tipo_servicio === 1
+                );
 
-                <div className="flex items-center gap-1 sm:gap-2 md:gap-3 shrink-0">
-                    <KPIUnidades darkMode={darkMode} />
+                setServicios(serviciosFiltrados)
+            }
+        } catch (error) {
+            console.error(error);
+        }
 
-                    <button onClick={toggleTheme} className={`p-2 sm:p-2 md:p-2.5 rounded-lg sm:rounded-xl border-2 transition-all transform active:scale-95 cursor-pointer ${
-                    darkMode ? 'bg-gray-800 border-gray-700 text-yellow-400' : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50 shadow-lg'
-                    }`}>
-                    {darkMode ? <Sun className="w-4 h-4 sm:w-5 h-5" /> : <Moon className="w-4 h-4 sm:w-5 h-5" />}
-                    </button>
-                </div>
-            </header>
-            
-            <div className="p-3 sm:p-4 md:p-8 space-y-4 sm:space-y-6 overflow-y-auto">                    
-                {/* Indicador de conexión */}
-                <div className="flex items-center gap-2">  
-                    <div className={`w-2 h-2 rounded-full transition-all duration-500 ${
-                    cargando ? 'bg-amber-500 animate-pulse shadow-[0_0_8px_rgba(245,158,11,0.8)]' 
-                    : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]'}`} 
-                    />
-                    <div className="min-w-0">
-                        <p className="text-gray-500 text-sm">Módulo de Servicios Privados</p>
-                    </div>
-                </div>
+    };
 
-                {/* Sección de Estado de Unidades (Fuera del flex anterior) */}
-                <div className={`rounded-xl border-2 transition-all duration-300 overflow-hidden ${
-                    darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
+    const cargarCotizaciones = async () => {
+
+        try {
+            const data = await getCotizaciones();
+
+            if (data.success) {
+                setCotizaciones(data.datos_cotizacion);
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    const cargarServiciosPrivados = async () => {
+
+        try {
+            const data = await getServiciosPrivados();
+
+            if (data.success) {
+                const soloPriv = data.serviciosGen.filter(
+                    a => a.id_tipo_servicio === 1);
+
+                setServiciosPrivados(soloPriv);
+            }
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+
+    useEffect(() => {
+        const cargarTodo = async () => {
+            setCargando(true);
+            try {
+                await Promise.all([
+                    cargarDatosPrivados(),
+                    cargarServicioPrestado(),
+                    cargarFolioCotizacion(),
+                    cargarCotizaciones(),
+                    cargarServiciosPrivados(),
+                ]);
+            } catch (error) {
+                console.error('Error al cargar datos:', error);
+            } finally {
+                setCargando(false);
+            }
+        };
+
+        cargarTodo();
+
+        const intervalId = setInterval(() => {
+            cargarTodo();
+        }, 60000);
+
+        return () => clearInterval(intervalId);
+    }, []);
+
+    useEffect(() => {
+
+        if (folioAutomatico) {
+            setFormData(prev => ({
+                ...prev,
+                folio: folioAutomatico
+            }));
+        }
+
+        if (fechaHoy) {
+            setFormData (prev => ({
+                ...prev,
+                fecha_creacion: fechaHoy
+            }));
+        }
+    }, [folioAutomatico, fechaHoy]);
+
+    useEffect(() => {
+        calculadoraPrecios();
+    }, [formData.km_estimados, formData.costo_km, formData.tipo_traslado]);
+
+    useEffect(() => {
+        calculadoraTotal();
+    }, [formData.cotizacion_km, formData.precio_base, formData.costo_honorario]);
+
+
+
+    return (
+        <div className={`flex min-h-screen transition-colors duration-500 ${darkMode ? 'dark bg-[#050a18] text-white' : 'bg-white text-gray-900'}`}>
+        
+            <Sidebar
+            darkMode={darkMode}
+            sidebarOpen={sidebarOpen}
+            setSidebarOpen={setSidebarOpen}
+            />
+
+            {/* CONTENIDO PRINCIPAL*/}
+            <main className="flex-1 flex flex-col min-w-0 lg:ml-56 sm:lg:ml-64 w-full">
+                
+                <header className={`sticky top-0 z-20 flex justify-between items-center p-3 sm:p-4 md:p-6 transition-colors duration-500 border-b ${
+                darkMode ? 'bg-[#050a18]/80 border-gray-800 backdrop-blur-md': 'bg-white/80 border-gray-100 backdrop-blur-md'
                 }`}>
-                    {/* Encabezado Clickable */}
-                    <div 
-                        onClick={() => setMostrarRecursos(!mostrarRecursos)}
-                        className="p-6 cursor-pointer flex justify-between items-center hover:bg-gray-500/5 transition-colors"
-                    >
-                        <div>
-                            <h4 className={`text-lg font-bold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                                NUEVA SOLICITUD PRIVADA
-                            </h4>
-                        </div>                        
-                        {/* Icono de flecha que rota según el estado */}
-                        <div className={`transform transition-transform duration-300 ${mostrarRecursos ? 'rotate-180' : ''}`}>
-                            <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                            </svg>
+                    <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+                        <button onClick={() => setSidebarOpen(true)}
+                        className={`p-2 rounded-lg sm:rounded-xl border-2 lg:hidden shrink-0  ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+                            <Menu className="w-4 h-4 sm:w-5 h-5" />
+                        </button>
+
+                        <div className="min-w-0">
+                        <h2 className={`text-lg sm:text-2xl md:text-3xl font-bold truncate ${darkMode ? 'text-white' : 'text-gray-950'}`}>Servicios Privados</h2>
+                        <p className={`text-xs sm:text-sm ${darkMode ? 'text-gray-200' : 'text-gray-950'}`}>Particulares y Convenios directos</p>
+                        </div>  
+                    </div>
+
+                    <div className="flex items-center gap-1 sm:gap-2 md:gap-3 shrink-0">
+                        <KPIUnidades darkMode={darkMode} />
+
+                        <button onClick={toggleTheme} className={`p-2 sm:p-2 md:p-2.5 rounded-lg sm:rounded-xl border-2 transition-all transform active:scale-95 cursor-pointer ${
+                        darkMode ? 'bg-gray-800 border-gray-700 text-yellow-400' : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-50 shadow-lg'
+                        }`}>
+                        {darkMode ? <Sun className="w-4 h-4 sm:w-5 h-5" /> : <Moon className="w-4 h-4 sm:w-5 h-5" />}
+                        </button>
+                    </div>
+                </header>
+                
+                <div className="p-3 sm:p-4 md:p-8 space-y-4 sm:space-y-6 overflow-y-auto">                    
+                    {/* Indicador de conexión */}
+                    <div className="flex items-center gap-2">  
+                        <div className={`w-2 h-2 rounded-full transition-all duration-500 ${
+                        cargando ? 'bg-amber-500 animate-pulse shadow-[0_0_8px_rgba(245,158,11,0.8)]' 
+                        : 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]'}`} 
+                        />
+                        <div className="min-w-0">
+                            <p className={`text-xs sm:text-sm 
+                                ${darkMode ? 'text-gray-200' : 'text-gray-950'
+                            }`}>
+                                {cargando ? 'Conectando con la base de datos...' : 'Modulo privados operativo'}
+                            </p>
                         </div>
                     </div>
 
-                    {/* Contenido Desplegable */}
-                    <div className={`transition-all duration-300 ease-in-out ${
-                        mostrarRecursos ? 'max-h-[2000px] opacity-100 border-t border-gray-100 dark:border-gray-800' : 'max-h-0 opacity-0'
+                    {/* Sección de Estado de Unidades (Fuera del flex anterior) */}
+                    <div className={`rounded-xl border-2 transition-all duration-300 overflow-hidden ${
+                        darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
                     }`}>
-                        <div className="p-6 space-y-4">
-                            {/* AQUÍ VAN TUS NUEVOS RECURSOS (Formularios, Tablas, etc) */}                            
-                            <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-                                
-                                <div className={`lg:col-span-2 rounded-xl border-2 transition-all duration-300 overflow-hidden w-full ${
-                                    darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
-                                }`}>
-                                    {/* Cabecera más compacta (py-2 en lugar de py-4) */}
-                                    <div className={`px-4 py-2 border-b ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
-                                        <h1 className={`text-sm font-bold ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                        Datos de Cotización
-                                        </h1>
-                                    </div>
+                        {/* Encabezado Clickable */}
+                        <div 
+                            onClick={() => setMostrarRecursos(!mostrarRecursos)}
+                            className="p-6 cursor-pointer flex justify-between items-center hover:bg-gray-500/5 transition-colors"
+                        >
+                            <div>
+                                <h4 className={`text-lg font-bold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
+                                    Nueva solicitud privada
+                                </h4>
+                            </div>                        
+                            {/* Icono de flecha que rota según el estado */}
+                            <div className={`transform transition-transform duration-300 ${mostrarRecursos ? 'rotate-180' : ''}`}>
+                                <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </div>
+                        </div>
 
-                                    {/* Cuerpo con padding reducido (p-4) y texto más pequeño (text-xs) */}
-                                    <div className="p-4 grid grid-cols-2 sm:grid-cols-2 gap-3">
-                                        
-                                        {/* Ejemplo de Input compactado */}
-                                        <div className="flex flex-col gap-1">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Folio
-                                        </label>
-                                        <input 
-                                            disabled
-                                            value={folioSugerido}
-                                            className={`px-2 py-1.5 text-xs rounded-md border transition-all ${
-                                            darkMode 
-                                            ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}
-                                        />
+                        {/* Contenido Desplegable */}
+                        <div className={`transition-all duration-300 ease-in-out ${
+                            mostrarRecursos ? 'max-h-[5000px] sm:max-h-[3500px] lg:max-h-[2500px] opacity-100 border-t border-gray-100 dark:border-gray-800' : 'max-h-0 opacity-0'
+                        }`}>
+                            <div className="p-6 space-y-4">
+                                {/* AQUÍ VAN TUS NUEVOS RECURSOS (Formularios, Tablas, etc) */}                            
+                                <div className="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 items-start">
+                                    
+                                    <div className={`lg:col-span-2 rounded-xl border-2 transition-all duration-300 overflow-hidden w-full ${
+                                        darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
+                                    }`}>
+                                        {/* Cabecera más compacta (py-2 en lugar de py-4) */}
+                                        <div className={`px-4 py-2 border-b ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
+                                            <h1 className={`text-sm font-bold ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                                            Datos de Cotización
+                                            </h1>
                                         </div>
 
-                                        {/* Fecha de solicitud */}
-                                        <div className="flex flex-col gap-1">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'
-                                        }`}>
-                                            Fecha de solicitud
-                                        </label>
-                                        <input
-                                            readOnly
-                                            value={fechaHoy}
-                                            className={`px-2 py-1.5 text-xs rounded-md border outline-nine ${
-                                                darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}                                
-                                        />
-                                        </div>
-                                        
-                                        {/*Solicitante Personalizado*/}
-                                        <div className="flex flex-col gap-1 relative">
-                                            <label className={`text-[10px] font-medium uppercase tracking-wider text-gray-500`}>
-                                                Solicitante
-                                            </label>
+                                        {/* Cuerpo con padding reducido (p-4) y texto más pequeño (text-xs) */}
+                                        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
                                             
-                                            <input
-                                            value={SolicitanteNombre || ''}
-                                            onChange={(e) => setSolicitanteNombre(e.target.value)}
-                                            placeholder="Nombre del solicitante"
-                                            className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
-                                            darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                            }`}
-                                        />
-                                        </div>
-                                        {/*Telefono-Contacto*/}
-                                        <div className="flex flex-col gap-1">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Telefono / Contacto
-                                        </label>
-                                           <input
-                                            value={contactoSolicitante || ''}
-                                            onChange={(e) => setContactoSolicitante(e.target.value)}
-                                            placeholder="Telefono / Contacto"
-                                            className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
-                                            darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                            }`}
-                                        />                               
-                                        </div>
-                                
-                                        {/* Nota: Para el campo "Diagnóstico" o "Nota" que ocupan todo el ancho, usa col-span-2 */}
-                                        <div className="flex flex-col gap-1 col-span-2">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Diagnostico
-                                        </label>
-                                        <textarea
-                                            value={Diagnostico || ''}
-                                            onChange={(e) => setDiagnostico(e.target.value)}
-                                            placeholder="Diagnóstico principal"
-                                            className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
-                                            darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                            }`}
-                                        />
-                                        </div>
-                                        
-                                        <div className="flex flex-col gap-1">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Tipo traslado
-                                        </label>
-                                            <select
-                                                value={traslado}
-                                                onChange={(e) => setTraslado(e.target.value)}
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all ${
-                                                darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}>
-                                                <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                    {cargando ? 'Cargando...' : 'Seleccionar Traslado...'}</option>
-                                                {Traslados_Tipos.map((opcion, index) => (
-                                                    <option key={index} value={opcion} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                        {opcion}
-                                                    </option>
-                                                ))}
-                                            </select>   
-                                        </div>
+                                            {/* Ejemplo de Input compactado */}
+                                            <div className="flex flex-col gap-1 min-w-0">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Folio sugerido
+                                                </label>
+                                                    <input 
+                                                        name='folio'
+                                                        disabled
+                                                        value={formData.folio || folioAutomatico}
+                                                        className={`px-2 py-1.5 text-xs rounded-md border transition-all ${
+                                                        darkMode 
+                                                        ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
+                                                        }`}
+                                                    />
+                                            </div>
 
-                                        <div className="flex flex-col gap-1">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Tipo de servicio solicitado
-                                        </label>
-                                            <select 
-                                                value={tipoServicio || ''}
-                                                onChange={(e) => {
-                                                    const nombreSeleccionado = e.target.value;
-                                                    setTipoServicio(nombreSeleccionado);
-
-                                                    if (!nombreSeleccionado || nombreSeleccionado === "") {
-                                                        setIdServicio('');
-                                                        setPrecioBase('');
-                                                        setTiempoEspera('');
-                                                        setCostoHora('');
-                                                        setCostoKm('');
-                                                        setDatosIncluye('');
-                                                        return; 
-                                                    }
+                                            {/* Fecha de solicitud */}
+                                            <div className="flex flex-col gap-1 min-w-0">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'
+                                                }`}>
+                                                    Fecha de solicitud
+                                                </label>
+                                                <input
+                                                    readOnly
+                                                    value={formData.fecha_creacion}
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-nine ${
+                                                        darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
+                                                    }`}                                
+                                                />
+                                            </div>
+                                            
+                                            {/*Solicitante Personalizado*/}
+                                            <div className="flex flex-col gap-1 min-w-0">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider text-gray-500`}>
+                                                    Solicitante
+                                                </label>
                                                 
-                                                    const servicioEncontrado = listaServicios.find(item => item.nombre_servicio === nombreSeleccionado);
-
-                                                    if (servicioEncontrado) {
-                                                        
-                                                        setIdServicio(servicioEncontrado.id_servicio); 
-                                                        setPrecioBase(formatearMoneda(servicioEncontrado.costo_base_servicio || 0));
-                                                        setTiempoEspera(servicioEncontrado.tiempo_espera_servicio || '');
-                                                        setCostoHora(formatearMoneda(servicioEncontrado.costo_tiempo_espera_servicio || 0));
-                                                        setCostoKm(formatearMoneda(servicioEncontrado.costo_por_km_servicio || 0));
-                                                        setDatosIncluye(servicioEncontrado.que_incluye || '');
-                                                    }                                                    
-                                                }}
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all ${
-                                                darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}>
-                                                <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                    {cargando ? 'Cargando...' : 'Seleccionar Servicio...'}
-                                                </option>
-                                                     {listaServicios.filter(item => (item.institucion_servicio === 'PRIVADO' &&
-                                                     item.nombre_servicio.trim().toUpperCase() !== 'HONORARIOS MEDICO LOCAL' &&
-                                                     item.nombre_servicio.trim().toUpperCase() !== 'HONORARIOS MEDICO FORANEO'))
-                                                     .map((item, index) => (
-                                                    <option key={index} value={item.nombre_servicio || item } className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                        {item.nombre_servicio}
-                                                    </option>
-                                                ))}
-                                            </select>  
-                                        </div>
-                                        <div className="flex flex-col gap-1">
-                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                                Precio Base
-                                            </label>
-                                            <input
-                                                value={PrecioBase || ''}
-                                                onChange={(e) => setPrecioBase(e.target.value)}
-                                                placeholder="$0.00"
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                <input
+                                                    name='nombre_solicitante'            
+                                                    value={formData.nombre_solicitante}
+                                                    onChange={handleChange}
+                                                    placeholder="Nombre del solicitante"
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
                                                     darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                                }`}
-                                            />    
-                                        </div>
-                                        <div className="flex flex-col gap-1">
-                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                                Tiempo de espera (cortesia)
-                                            </label>
-                                            
-                                            <div className="relative flex items-center">
-                                            {/* El prefijo visual */}
-                                            <span className="absolute left-3 text-[10px] font-bold text-gray-500 uppercase">
-                                                Min:
-                                            </span>
-                                            <input
-                                                value={tiempoEspera || ''}
-                                                onChange={(e) => setTiempoEspera(e.target.value)}
-                                                placeholder="00:00"
-                                                className={`w-full pl-10 pr-2 py-1.5 text-xs rounded-md border outline-none transition-all ${
-                                                darkMode 
-                                                    ? 'bg-[#1f2937]/50 border-gray-700 text-white focus:border-blue-500' 
-                                                    : 'bg-gray-50 border-gray-200 text-gray-900 focus:border-blue-400'
-                                                }`}
-                                            />
-                                            </div>  
-                                        </div>
-                                        <div className="flex flex-col gap-1">
-                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                                Costo por Hora/Fraccion
-                                            </label>
-                                            
-                                            <input
-                                                value={costoHora || ''}
-                                                onChange={(e) => setCostoHora(e.target.value)}
-                                                placeholder="$0.00"
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                    }`}
+                                                />
+                                            </div>
+                                            {/*Telefono-Contacto*/}
+                                            <div className="flex flex-col gap-1 min-w-0">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Telefono / Contacto
+                                                </label>
+                                                <input
+                                                    name='contacto_solicitante'
+                                                    value={formData.contacto_solicitante}
+                                                    onChange={handleChange}
+                                                    placeholder="Telefono / Contacto"
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
                                                     darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                                }`}
-                                            />    
-                                        </div>
-                                        <div className="flex flex-col gap-1">
+                                                    }`}
+                                                />                               
+                                            </div>
+                                    
+                                            {/* Nota: Para el campo "Diagnóstico" o "Nota" que ocupan todo el ancho, usa col-span-2 */}
+                                            <div className="flex flex-col gap-1 col-span-1 sm:col-span-2 min-w-0">
                                             <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                                costo por Km 
-                                            </label>
-                                            
-                                            <input
-                                                value={costoKm || ''}
-                                                onChange={(e) => {setCostoKm(e.target.value)
-                                                    calculadoraPrecios();
-                                                }}
-                                                placeholder="$0.00"
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
-                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                                }`}
-                                            />    
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/*Tabla Adicionales*/}
-                                <div className={`lg:row-span-2 h-full flex flex-col rounded-xl border-2 transition-all duration-300 overflow-hidden ${
-                                    darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
-                                }`}>
-                                    {/* Cabecera */}
-                                    <div className={`px-4 py-2 border-b ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
-                                        <h1 className={`text-sm font-bold ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                        Adicionales
-                                        </h1>
-                                    </div>
-
-                                    {/* Cuerpo */}
-                                    <div className="p-4 grid grid-cols-2 sm:grid-cols-2 gap-3 flex-1">
-                                        
-                                        {/* Input Horarios */}
-                                        <div className="flex flex-col gap-1 relative">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Honorarios medicos
-                                        </label>
-                                            <select
-                                                value={honorario || ''}
-                                                onChange={(e) => {
-                                                    const honorarioSeleccionado = e.target.value;
-                                                    setHonorario(honorarioSeleccionado);
-
-                                                    if (!honorarioSeleccionado || honorarioSeleccionado === ""){
-                                                        setCostoHonorario('');
-                                                        return;
-                                                    }
-                                                    
-                                                    const tipoHonorario = listaServicios.find(item => item.nombre_servicio === honorarioSeleccionado);
-
-                                                    if (tipoHonorario) {
-                                                        setIdServicio(tipoHonorario.id_servicio); 
-                                                        setCostoHonorario(formatearMoneda(tipoHonorario.costo_base_servicio || 0)); 
-                                                    }
-                                                }}
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all ${
-                                                darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
-                                            }`}>
-                                                <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                    {cargando ? 'Cargando...' : 'Seleccione Honorario...'}
-                                                </option>
-                                                     {listaServicios.filter(item => (item.institucion_servicio === 'PRIVADO' && (
-                                                     item.nombre_servicio.trim().toUpperCase() === 'HONORARIOS MEDICO LOCAL' ||
-                                                     item.nombre_servicio.trim().toUpperCase() === 'HONORARIOS MEDICO FORANEO')))
-                                                     .map((item, index) => (
-                                                    <option key={index} value={item.nombre_servicio || item } className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
-                                                        {item.nombre_servicio}
-                                                    </option>
-                                                ))}
-                                            </select> 
-                                        </div>
-
-                                        {/* Input Costo */}
-                                        <div className="flex flex-col gap-1 relative">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Costo honorarios
-                                        </label>
-                                            <input
-                                                value={costoHonorario || ''}
-                                                onChange={(e) => setCostoHonorario(e.target.value)}
-                                                placeholder="$0.00"
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
-                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                                }`}
-                                            />   
-                                        </div>
-                                        
-                                        {/*Requisitos*/}
-                                        <div className="flex flex-col gap1 col-span-2">
-                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                                Requisitos especiales
+                                                Padecimiento
                                             </label>
                                             <textarea
-                                                rows={2}
-                                                value={requisitosEspeciales || ''}
-                                                onChange={(e) => setRequisitosEspeciales(e.target.value)}
-                                                placeholder="Ej. Oxigeno, monitor, ventilador, camilla especial, personal adicional, etc."
-                                                className={`px-2 py-2  text-xs rounded-md border outline-none ${
-                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                name='diagnostico'
+                                                value={formData.diagnostico}
+                                                onChange={handleChange}
+                                                placeholder="Diagnóstico principal"
+                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
                                                 }`}
-                                            />                                
-                                        </div>
-                                        <div className="flex flex-col gap1 col-span-2">
+                                            />
+                                            </div>
+                                            
+                                            <div className="flex flex-col gap-1 min-w-0">
                                             <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                                Que incluye el servicio
+                                                Tipo traslado
                                             </label>
+                                                <select
+                                                    name='tipo_traslado'
+                                                    value={formData.tipo_traslado}
+                                                    onChange={handleChange}
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all ${
+                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
+                                                }`}>
+                                                    <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                                                        {cargando ? 'Cargando...' : 'Seleccionar Traslado...'}</option>
+                                                    {Traslados_Tipos.map((opcion, index) => (
+                                                        <option key={index} value={opcion} className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                                                            {opcion}
+                                                        </option>
+                                                    ))}
+                                                </select>   
+                                            </div>
+
+                                            <div className="flex flex-col gap-1 min-w-0">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Tipo de servicio solicitado
+                                                </label>
+                                                <select
+                                                    name='id_servicio_prestado' 
+                                                    value={formData.id_servicio_prestado}
+                                                    onChange={handleServicioChange}
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all 
+                                                        ${darkMode 
+                                                            ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' 
+                                                            : 'bg-gray-50 border-gray-200 text-gray-600'
+                                                        }`
+                                                    }
+                                                >
+                                                    <option 
+                                                        value="" 
+                                                        className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                                                        {cargando ? 'Cargando...' : 'Seleccionar Servicio...'}
+                                                    </option>
+
+                                                        {servicios
+                                                            .filter(e => 
+                                                                e.id_tipo_servicio === 1 &&
+                                                                !e.nombre.toLowerCase().includes('honorarios')
+                                                            )
+                                                            .map((serv) => (
+                                                            <option 
+                                                                key={serv.id_servicio_prestado} 
+                                                                value={serv.id_servicio_prestado} 
+                                                                className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}
+                                                        >
+                                                            {serv.nombre}
+                                                    </option>
+                                                    ))}
+                                                </select>  
+                                            </div>
+                                            <div className="flex flex-col gap-1 min-w-0">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Precio Base
+                                                </label>
+                                                <input
+                                                    name='precio_base'
+                                                    value={formData.precio_base}
+                                                    onChange={handleChange}
+                                                    readOnly
+                                                    placeholder="$0.00"
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                        darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                    }`}
+                                                />    
+                                            </div>
+                                            <div className="flex flex-col gap-1 min-w-0">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Tiempo de espera (cortesia)
+                                                </label>
+                                                
+                                                <div className="relative flex items-center">
+                                                {/* El prefijo visual */}
+                                                <span className="absolute left-3 text-[10px] font-bold text-gray-500 uppercase">
+                                                    Min:
+                                                </span>
+                                                <input
+                                                    name='tiempo_espera'
+                                                    value={formData.tiempo_espera}
+                                                    onChange={handleChange}
+                                                    readOnly
+                                                    placeholder="00:00"
+                                                    className={`w-full pl-10 pr-2 py-1.5 text-xs rounded-md border outline-none transition-all ${
+                                                    darkMode 
+                                                        ? 'bg-[#1f2937]/50 border-gray-700 text-white focus:border-blue-500' 
+                                                        : 'bg-gray-50 border-gray-200 text-gray-900 focus:border-blue-400'
+                                                    }`}
+                                                />
+                                                </div>  
+                                            </div>
+                                            <div className="flex flex-col gap-1 min-w-0">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Costo por Hora/Fraccion
+                                                </label>
+                                                
+                                                <input
+                                                    name='costo_hora'
+                                                    value={formData.costo_hora}
+                                                    onChange={handleChange}
+                                                    readOnly
+                                                    placeholder="$0.00"
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                        darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                    }`}
+                                                />    
+                                            </div>
+                                            <div className="flex flex-col gap-1 min-w-0">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    costo por Km 
+                                                </label>
+                                                
+                                                <input
+                                                    name='costo_km'
+                                                    value={formData.costo_km}
+                                                    onChange={handleChange}
+                                                    placeholder="$0.00"
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                        darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                    }`}
+                                                />    
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/*Tabla Adicionales*/}
+                                    <div className={`lg:row-span-2 h-full flex flex-col rounded-xl border-2 transition-all duration-300 overflow-hidden ${
+                                        darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
+                                    }`}>
+                                        {/* Cabecera */}
+                                        <div className={`px-4 py-2 border-b ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
+                                            <h1 className={`text-sm font-bold ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                                            Adicionales
+                                            </h1>
+                                        </div>
+
+                                        {/* Cuerpo */}
+                                        <div className="p-4 grid grid-cols-2 sm:grid-cols-2 gap-3 flex-1">
+                                            
+                                            {/* Input Horarios */}
+                                            <div className="flex flex-col gap-1 relative">
+                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                Honorarios medicos
+                                            </label>
+                                                <select
+                                                    name='honorario_med'
+                                                    value={formData.honorario_med}
+                                                    onChange={handleHonorarioChange}
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer transition-all ${
+                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'
+                                                }`}>
+                                                    <option value="" className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}>
+                                                        {cargando ? 'Cargando...' : 'Seleccione Honorario...'}
+                                                    </option>
+
+                                                        {servicios
+                                                            .filter(e => 
+                                                                e.id_tipo_servicio === 1 &&
+                                                                e.nombre.toLowerCase().includes('honorarios')
+                                                            )
+                                                            .map((serv) => (
+                                                            <option 
+                                                                key={serv.id_servicio_prestado} 
+                                                                value={serv.id_servicio_prestado} 
+                                                                className={darkMode ? 'bg-[#111827]' : 'bg-white text-gray-900'}
+                                                        >
+                                                            {serv.nombre}
+                                                    </option>
+                                                    ))}
+                                                </select> 
+                                            </div>
+
+                                            {/* Input Costo */}
+                                            <div className="flex flex-col gap-1 relative">
+                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                Costo honorarios
+                                            </label>
+                                                <input
+                                                    name='costo_honorario'
+                                                    value={formData.costo_honorario}
+                                                    onChange={handleChange}
+                                                    readOnly
+                                                    placeholder="$0.00"
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                        darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                    }`}
+                                                />   
+                                            </div>
+                                            
+                                            {/*Requisitos*/}
+                                            <div className="flex flex-col gap1 col-span-2">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Requisitos especiales
+                                                </label>
                                                 <textarea
-                                                    rows={5}
-                                                    value={datosInlcuye || ''}
-                                                    onChange={(e) => setDatosIncluye(e.target.value)}
-                                                    placeholder="Descripcion de lo que incluye el servicio"
-                                                    className={`px-2 py-1 text-xs rounded-md border outline-none ${
+                                                    rows={2}
+                                                    name='req_especiales'
+                                                    value={formData.req_especiales}
+                                                    onChange={handleChange}
+                                                    placeholder="Ej. Oxigeno, monitor, ventilador, camilla especial, personal adicional, etc."
+                                                    className={`px-2 py-2  text-xs rounded-md border outline-none ${
                                                         darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
                                                     }`}
                                                 />                                
-                                        </div>
-                                        <div className="flex flex-col gap1 col-span-2">
-                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                                Observaciones
-                                            </label>
-                                            <textarea
-                                                rows={5}
-                                                value={observaciones || ''}
-                                                onChange={(e) => setObservaciones(e.target.value)}
-                                                placeholder="Observaciones generales del servicio"
-                                                className={`px-2 py-1  text-xs rounded-md border outline-none ${
-                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                                }`}
-                                            />                                
-                                        </div>
-                                        <div className="flex flex-col gap1 col-span-2">
-                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                                Politica de cancelación
-                                            </label>
-                                            <textarea
-                                                rows={6}
-                                                value={Cancelacion || ''}
-                                                onChange={(e) => setCancelacion(e.target.value)}
-                                                placeholder="Condicones de cancelacion de acuerdo a la distancia"
-                                                className={`px-2 py-1  text-xs rounded-md border outline-none ${
-                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                                }`}
-                                            />                                
-                                        </div>
-                                        <div className="flex flex-col gap1 col-span-2">
-                                            <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                                Resumen del servicio
-                                            </label>
-                                            <h1 className={`font-medium uppercase tracking-wider ${darkMode ? 'text-gray-100' : 'text-gray-500'}`} >Total: {cotisacionTotal} </h1>                              
+                                            </div>
+                                            <div className="flex flex-col gap1 col-span-2">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Que incluye el servicio
+                                                </label>
+                                                    <textarea
+                                                        rows={5}
+                                                        name='extras'
+                                                        value={formData.extras}
+                                                        onChange={handleChange}
+                                                        readOnly
+                                                        placeholder="Descripcion de lo que incluye el servicio"
+                                                        className={`px-2 py-1 text-xs rounded-md border outline-none ${
+                                                            darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                        }`}
+                                                    />                                
+                                            </div>
+                                            <div className="flex flex-col gap1 col-span-2">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Observaciones
+                                                </label>
+                                                <textarea
+                                                    rows={5}
+                                                    name='observaciones_adicionales'
+                                                    value={formData.observaciones_adicionales}
+                                                    onChange={handleChange}
+                                                    placeholder="Observaciones generales del servicio"
+                                                    className={`px-2 py-1  text-xs rounded-md border outline-none ${
+                                                        darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                    }`}
+                                                />                                
+                                            </div>
+                                            <div className="flex flex-col gap1 col-span-2">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Politica de cancelación
+                                                </label>
+                                                <textarea
+                                                    rows={6}
+                                                    value={Cancelacion || ''}
+                                                    onChange={(e) => setCancelacion(e.target.value)}
+                                                    placeholder="Condicones de cancelacion de acuerdo a la distancia"
+                                                    className={`px-2 py-1  text-xs rounded-md border outline-none ${
+                                                        darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                    }`}
+                                                />                                
+                                            </div>
+                                            <div className="flex flex-col gap1 col-span-2">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                                                    Resumen del servicio
+                                                </label>
+                                                <h1 className={`font-medium uppercase tracking-wider ${darkMode ? 'text-gray-100' : 'text-gray-500'}`} >Total: {formData.total} </h1>                              
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
 
 
-                                {/*Tabla Mpa*/}
-                                <div className={`lg:col-span-2 rounded-xl border-2 transition-all duration-300 overflow-hidden w-full ${
-                                    darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
-                                }`}>
-                                    {/* Cabecera más compacta (py-2 en lugar de py-4) */}
-                                    <div className={`px-4 py-2 border-b ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
-                                        <h1 className={`text-sm font-bold ${darkMode ? 'text-white' : 'text-gray-800'}`}>
-                                        Localización y Ruta
-                                        </h1>
-                                    </div>
+                                    {/*Tabla Mapa*/}
+                                    <div className={`lg:col-span-2 rounded-xl border-2 transition-all duration-300 overflow-hidden w-full ${
+                                        darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
+                                    }`}>
+                                        {/* Cabecera más compacta (py-2 en lugar de py-4) */}
+                                        <div className={`px-4 py-2 border-b ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
+                                            <h1 className={`text-sm font-bold ${darkMode ? 'text-white' : 'text-gray-800'}`}>
+                                            Localización y Ruta
+                                            </h1>
+                                        </div>
 
-                                    {/* Cuerpo con padding reducido (p-4) y texto más pequeño (text-xs) */}
-                                    <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                        
-                                        {/*Ubicación de Origen*/}
-                                        <div className="flex flex-col gap-1 relative">
-                                            <label className={`text-[10px] font-medium uppercase tracking-wider text-gray-500`}>
-                                                Ubicación de origen
-                                            </label>
+                                        {/* Cuerpo con padding reducido (p-4) y texto más pequeño (text-xs) */}
+                                        <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                                             
-                                            <input
-                                            value={puntoOrigen || ''}
-                                            onChange={(e) => setPuntoOrigen(e.target.value)}
-                                            placeholder="Ej. Hospital X, Domicilio, etc"
-                                            className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
-                                            darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                            }`}
-                                        />
-                                        </div>
-                                        {/*Ubicacion de Destino*/}
-                                        <div className="flex flex-col gap-1 relative">
-                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                            Destino
-                                        </label>
-                                           <input
-                                            value={puntoDestino || ''}
-                                            onChange={(e) => setPuntoDestino(e.target.value)}
-                                            placeholder="Ej. Hospital General de Pachuca"
-                                            className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
-                                            darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                            }`}
-                                        />                               
-                                        </div>
-
-                                        {/*Boton Ruta*/}
-                                        <div className="py-5 flex flex-col gap-1 relative">
-                                           <button
-                                           onClick={() => setMostrarMapa(true)}
-                                           disabled ={!puntoOrigen || !puntoDestino}
-                                            className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer ${
-                                            !puntoDestino || !puntoOrigen
-                                            ? 'bg-gray-100 border-gray-200 text-gray-900 hover:bg-gray-200' 
-                                            : 'bg-[#004E85] border-[#004E85]/20 text-white hover:bg-[#004E85]/90 shadow-lg'
-                                            }`}> Trazar Ruta </button>                               
-                                        </div>
-
-                                        {mostrarMapa && puntoOrigen && puntoDestino && (
-                                          <>  
-                                        
-                                        <div className="flex flex-col gap-1 col-span-1 sm:col-span-2 md:col-span-3">
+                                            {/*Ubicación de Origen*/}
+                                            <div className="flex flex-col gap-1 relative">
+                                                <label className={`text-[10px] font-medium uppercase tracking-wider text-gray-500`}>
+                                                    Lugar de origen
+                                                </label>
+                                                
+                                                <input
+                                                    name='lugar_origen'
+                                                    value={formData.lugar_origen}
+                                                    onChange={handleChange}
+                                                    placeholder="Ej. Hospital X, Domicilio, etc"
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                    }`}
+                                                />
+                                            </div>
+                                            {/*Ubicacion de Destino*/}
+                                            <div className="flex flex-col gap-1 relative">
                                             <label className={`text-[10px] font-medium uppercase tracking-wider ${darkMode ? 'text-gray-500' : 'text-gray-500'}`}>
-                                                Visualizacion de ruta en tiempo real
+                                                Lugar de destino
                                             </label>
-                                            <div className={`w-full h-80 rounded-lg overflow-hidden border ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
-                                                <iframe
-                                                    width="100%"
-                                                    height="100%"
-                                                    frameBorder="0"
-                                                    style={{ border: 0 }}
-                                                    src={`https://maps.google.com/maps?saddr=${encodeURIComponent(puntoOrigen)}&daddr=${encodeURIComponent(puntoDestino)}&output=embed&dirflg=d`}
-                                                    allowFullScreen
-                                                ></iframe>                                                                                             
-                                            </div>
-                                        </div>    
-                                        <div className="flex flex-col gap-1 relative animate-in fade-in slide-in-from-top-2 duration-300">
-                                            <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
-                                                Km estimados
-                                            </label>
-                                            <input
-                                                value={distancia || ''}
-                                                onChange={(e) => setDistancia(e.target.value)}
-                                                placeholder="0.00"
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                <input
+                                                    name='lugar_destino'
+                                                    value={formData.lugar_destino}
+                                                    onChange={handleChange}
+                                                    placeholder="Ej. Hospital General de Pachuca"
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
                                                     darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                                }`}
-                                            />                               
-                                        </div>
-                                        <div className="flex flex-col gap-1 relative animate-in fade-in slide-in-from-top-2 duration-400">
-                                            <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
-                                                Costo ($)/ Km 
-                                            </label>
-                                            <input
-                                                value={costoKm || ''}
-                                                onChange={(e) => setCostoKm(e.target.value)}
-                                                placeholder="$0.00"
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
-                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-                                                }`}
-                                            />                               
-                                        </div>
-                                        <div className="flex flex-col gap-1 relative animate-in fade-in slide-in-from-top-2 duration-500">
-                                            <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
-                                                Cotización estimada
-                                            </label>
-                                            <input
-                                                value={precioDistancia || ''}
-                                                onChange={(e) => setPrecioDistancia(e.target.value)}
-                                                placeholder="$0.00"
-                                                className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
-                                                    darkMode ? 'bg-[#1f2937]/50 border-gray-700 text-white font-bold' : 'bg-gray-50 border-gray-200 text-gray-900 font-bold'
-                                                }`}
-                                            />                               
-                                        </div>
-                                        </>
-                                        )}
-                                        {!mostrarMapa && (
-                                            <div className="col-span-1 sm:col-span-2 md:col-span-3 py-10 flex flex-col items-center justify-center bg-gray-500/5 rounded-xl border border-dashed border-gray-300 dark:border-gray-700">
-                                                <p className="text-gray-500 italic text-[10px]">
-                                                    Configure el origen y destino, luego presione "Trazar Ruta" para ver el mapa y costos.
-                                                </p>
+                                                    }`}
+                                                />                               
                                             </div>
-                                        )}                          
+
+                                            {/*Boton Ruta*/}
+                                            <div className="py-5 flex flex-col gap-1 relative">
+                                                <button
+                                                    onClick={() => setMostrarMapa(true)}
+                                                    disabled ={!formData.lugar_origen || !formData.lugar_destino}
+                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none cursor-pointer ${
+                                                        !formData.lugar_origen || !formData.lugar_destino
+                                                            ? 'bg-gray-100 border-gray-200 text-gray-900 hover:bg-gray-200' 
+                                                            : darkMode
+                                                                ? 'text-white bg-blue-900 hover:bg-blue-800 border-transparent' 
+                                                                : 'text-white bg-slate-700 hover:bg-slate-500 border-transparent'
+                                                }`}> 
+                                                    Trazar Ruta 
+                                                </button>                               
+                                            </div>
+
+                                            {mostrarMapa && formData.lugar_origen && formData.lugar_destino && (
+                                                <>
+                                                    {/*Mapa se muestra siempre*/}
+                                                    <div className="flex flex-col gap-1 col-span-1 sm:col-span-2 md:col-span-3">
+                                                        <label className={`text-[10px] font-medium uppercase tracking-wider ${
+                                                            darkMode ? 'text-gray-500' : 'text-gray-500'
+                                                        }`}>
+                                                            Visualización de ruta en tiempo real
+                                                        </label>
+
+                                                        <div className={`w-full h-80 rounded-lg overflow-hidden border ${
+                                                            darkMode ? 'border-gray-700' : 'border-gray-200'
+                                                        }`}>
+                                                            <iframe
+                                                                width="100%"
+                                                                height="100%"
+                                                                frameBorder="0"
+                                                                style={{border: 0}}
+                                                                src={`https://maps.google.com/maps?saddr=${encodeURIComponent(formData.lugar_origen)}&daddr=${encodeURIComponent(formData.lugar_destino)}&output=embed&dirflg=d`}
+                                                                allowFullScreen
+                                                            />
+                                                        </div>
+
+                                                        <button 
+                                                            type="button"
+                                                            onClick={() => {
+                                                                const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(
+                                                                    formData.lugar_origen
+                                                                )}&destination=${encodeURIComponent(
+                                                                    formData.lugar_destino
+                                                                )}&travelmode=driving`;
+
+                                                                window.open(url, '_blank');
+                                                            }}
+
+                                                            className={`py-1 rounded-lg ${
+                                                                darkMode
+                                                                    ? 'text-white bg-blue-900 hover:bg-blue-800' 
+                                                                    : 'text-white bg-slate-700 hover:bg-slate-500'
+                                                            }`}
+                                                        >
+                                                            Abrir en google maps
+                                                        </button>
+
+                                                    </div>
+
+                                                    {formData.tipo_traslado && formData.tipo_traslado !== "Local" && (
+                                                        <>
+                                                            <div className="flex flex-col gap-1 relative animate-in fade-in slide-in-from-top-2 duration-300">
+                                                                <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
+                                                                    Km estimados
+                                                                </label>
+
+                                                                <input
+                                                                    name='km_estimados'
+                                                                    value={formData.km_estimados}
+                                                                    onChange={handleChange}
+                                                                    placeholder="0.00"
+                                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                                        darkMode
+                                                                            ? 'bg-[#1f2937]/50 border-gray-700 text-white'
+                                                                            : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                                    }`}
+                                                                /> 
+                                                            </div>
+
+                                                            <div className="flex flex-col gap-1 relative animate-in fade-in slide-in-from-top-2 duration-400">
+                                                                <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
+                                                                    Costo ($)/km
+                                                                </label>
+
+                                                                <input 
+                                                                    name='costo_km'
+                                                                    value={formData.costo_km}
+                                                                    onChange={handleChange}
+                                                                    placeholder='$0.00'
+                                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                                        darkMode
+                                                                            ? 'bg-[#1f2937]/50 border-gray-700 text-white'
+                                                                            : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                                    }`}
+                                                                />
+                                                            </div>
+
+                                                            <div className="flex flex-col gap-1 relative animate-in fade-in slide-in-from-top-2 duration-400">
+                                                                <label className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
+                                                                    Cotización estimada
+                                                                </label>
+
+                                                                <input 
+                                                                    name='cotizacion_km'
+                                                                    value={formData.cotizacion_km}
+                                                                    onChange={handleChange}
+                                                                    placeholder='$0.00'
+                                                                    className={`px-2 py-1.5 text-xs rounded-md border outline-none ${
+                                                                        darkMode
+                                                                            ? 'bg-[#1f2937]/50 border-gray-700 text-white'
+                                                                            : 'bg-gray-50 border-gray-200 text-gray-900'
+                                                                    }`}
+                                                                />
+                                                            </div>
+                                                        </>
+                                                    )}
+                                                </>
+                                            )}
+                                            {!mostrarMapa && (
+                                                <div className="col-span-1 sm:col-span-2 md:col-span-3 py-10 flex flex-col items-center justify-center bg-gray-500/5 rounded-xl border border-dashed border-gray-300 dark:border-gray-700">
+                                                    <p className="text-gray-500 italic text-[10px]">
+                                                        Configure el origen y destino, luego presione "Trazar Ruta" para ver el mapa y costos.
+                                                    </p>
+                                                </div>
+                                            )}                          
+                                        </div>
                                     </div>
+
+                                    <div className="col-span-1 sm:col-span-2 lg:col-span-3 
+                                                    grid grid-cols-2 sm:flex sm:flex-row sm:flex-wrap
+                                                    items-stretch sm:items-center gap-3 w-full mt-6">
+                                        
+                                        <button 
+                                            onClick={() => {
+                                                const datos = obtenerDatosConfirmacion();
+                                                setCotizacionSeleccionada(datos);
+                                                setIsEstadoOpen(true)
+                                            }} 
+                                            className={`w-full sm:w-auto px-4 sm:px-6 py-2.5 rounded-xl 
+                                                        text-[11px] font-bold uppercase tracking-wide 
+                                                        transition-all duration-300 cursor-pointer border text-center ${
+                                                darkMode 
+                                                    ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400 hover:bg-emerald-800/40' 
+                                                    : 'bg-emerald-50 border-emerald-500 text-emerald-700 hover:bg-emerald-100'
+                                            }`}
+                                        >
+                                            Confirmar servicio
+                                        </button>  
+
+                                        <button 
+                                            onClick={() => setIsModalOpen(true)} 
+                                            className={`w-full sm:w-auto px-4 py-2.5 rounded-xl 
+                                                        text-[11px] font-bold uppercase tracking-wide 
+                                                        transition-all duration-300 cursor-pointer border text-center ${
+                                                darkMode 
+                                                    ? 'bg-gray-800/80 border-gray-700 text-gray-200 hover:bg-gray-700' 
+                                                    : 'bg-blue-50 border-blue-500 text-blue-700 hover:bg-blue-100'
+                                            }`}
+                                        >
+                                            Cargar Cotización
+                                        </button>
+
+                                        <button 
+                                            onClick={() => GuardarCotizacion(true)} 
+                                            className={`w-full sm:w-auto px-4 py-2.5 rounded-xl 
+                                                        text-[11px] font-bold uppercase tracking-wide 
+                                                        transition-all duration-300 cursor-pointer border text-center ${
+                                                darkMode 
+                                                    ? 'bg-gray-800/80 border-gray-700 text-gray-200 hover:bg-gray-700' 
+                                                    : 'bg-blue-50 border-blue-500 text-blue-700 hover:bg-blue-100'
+                                            }`}
+                                        >
+                                            Guardar Cotización
+                                        </button> 
+
+                                        {formularioSuficientementeCompleto() && (
+                                            <button
+                                                type="button"
+                                                onClick={copiarReporteComoImagen}
+                                                disabled={copiando}
+                                                className={`w-full sm:w-auto px-4 py-2.5 rounded-xl 
+                                                            text-[11px] font-bold uppercase tracking-wide 
+                                                            transition-all duration-300 cursor-pointer border text-center ${
+                                                    darkMode 
+                                                        ? 'bg-gray-800/80 border-gray-700 text-gray-200 hover:bg-gray-700' 
+                                                        : 'bg-blue-50 border-blue-500 text-blue-700 hover:bg-blue-100'
+                                                }`}
+                                            >
+                                                Copiar reporte
+                                            </button>
+                                        )}
+
+                                    </div>
+                                </div>         
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {/* Sección de Seguimiento*/}
+                    <div className={`mt-8 p-6 rounded-xl border-2 transition-all ${
+                        darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
+                    }`}>
+                        <h4 className={`text-lg font-bold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>Folios en Seguimiento</h4>
+                        <div className="flex flex-wrap gap-4">
+                        {serviciosPrivados?.filter(s => {
+                            const estatus = String(s.estatus_servicio).toUpperCase();
+                            return estatus !== "CANCELADO" && estatus !== "FINALIZADO";
+                        }).length > 0 ? (
+
+                            serviciosPrivados
+                                .filter(s => {
+                                    const estatus = String(s.estatus_servicio).toUpperCase();
+                                    return estatus !== "CANCELADO" && estatus !== "FINALIZADO";
+                                })
+                                .map((servicio) => (
+                                    <CardSeguimientoGen
+                                        key={servicio.id_servicios} 
+                                        servicio={servicio} 
+                                        darkMode={darkMode} 
+                                        onPress={(s, tipo) => abrirModalSeguimiento(s,tipo)}
+                                    />                                    
+                                ))
+                        ) : (
+                            <p className="text-gray-500 italic text-sm p-4">
+                                {cargando ? "Cargando servicios..." : "Sin unidades activas en turno"}
+                            </p>
+                        )}
+                        </div>
+                    </div>
+
+                    <div className="mb-6">
+                        <h5 className={`text-xl font-bold text-center 
+                            ${darkMode 
+                                ? 'text-gray-200' 
+                                : 'text-gray-800'}`}
+                        >
+                            Historial de servicios privados
+                        </h5>
+                    </div> 
+
+                    {/* Sección de Historial de Folios */}
+                    <div className={`mt-8 p-6 rounded-xl border-2 overflow-x-auto transition-all ${
+                        darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
+                    }`}>
+                        <div className="flex justify-between items-center mb-6">
+                            <div>
+                                <h4 className={`text-lg font-bold 
+                                    ${darkMode 
+                                        ? 'text-gray-200' 
+                                        : 'text-gray-800'}`}
+                                >
+                                    Servicios privados
+                                </h4>
+                                <p className="text-gray-600 text-xs">
+                                    Resumen operativo de los servicios registrados
+                                </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3">
+
+                                {/*Fecha periodo*/}
+
+                                <div className="flex items-center gap-2">
+
+                                    <label className={`text-xs font-semibold ${
+                                        darkMode
+                                            ? 'text-gray-300'
+                                            : 'text-gray-700'
+                                    }`}>
+                                        Fecha:
+                                    </label>
+
+                                    <select
+                                        value={filtroFecha}
+                                        onChange={(e) =>
+                                            setFiltroFecha(e.target.value)
+                                        }
+                                        className={`px-3 py-2 rounded-xl text-sm border outline-none ${
+                                            darkMode
+                                                ? 'bg-gray-800 border-gray-700 text-white'
+                                                : 'bg-white border-gray-300 text-gray-800' 
+                                        }`}
+                                    >
+                                        <option value="GUARDAR_ACTUAL">
+                                            Guardia actual
+                                        </option>
+
+                                        {fechasDisponibles.map((item) => (
+                                            <option
+                                                key={item.valor}
+                                                value={item.valor}
+                                            >
+                                                {item.fecha.toLocaleDateString('es-MX', {
+                                                    day: '2-digit',
+                                                    month: '2-digit',
+                                                    year: 'numeric'
+                                                })}
+                                            </option>
+                                        ))}
+
+                                    </select>
                                 </div>
 
-                                <div className="flex items-center gap-3 w-full mt-6">
-                                    <button 
-                                        onClick={() => limpiarFormulario(true)} 
-                                        className={`w-fit sm:flex-none px-3 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-wide transition-all duration-300 cursor-pointer border
-                                            ${darkMode 
-                                                ? 'bg-[#CDD6E9]-500/10 border-[#CDD6E9]-500/20 text-[#CDD6E9]-400 hover:bg-[#CDD6E9]/15' 
-                                                : 'bg-blue-50 border-blue-500 text-blue-700 hover:bg-blue-100'
-                                            }`}
-                                    >
-                                        Limpiar Formulario
-                                    </button>
-                                    <button 
-                                        onClick={() => GuardarCotizacion(true)} 
-                                        className={`w-fit sm:flex-none px-3 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-wide transition-all duration-300 cursor-pointer border
-                                            ${darkMode 
-                                                ? 'bg-[#CDD6E9]-500/10 border-[#CDD6E9]-500/20 text-[#CDD6E9]-400 hover:bg-[#CDD6E9]/15' 
-                                                : 'bg-blue-50 border-blue-500 text-blue-700 hover:bg-blue-100'
-                                            }`}
-                                    >
-                                        Guardar Cotización
-                                    </button>  
-                                    <button 
-                                        onClick={() => setIsModalOpen(true)} 
-                                        className={`w-fit sm:flex-none px-3 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-wide transition-all duration-300 cursor-pointer border
-                                            ${darkMode 
-                                                ? 'bg-[#CDD6E9]-500/10 border-[#CDD6E9]-500/20 text-[#CDD6E9]-400 hover:bg-[#CDD6E9]/15' 
-                                                : 'bg-blue-50 border-blue-500 text-blue-700 hover:bg-blue-100'
-                                            }`}
-                                    >
-                                        Cargar
-                                    </button>
+                                {/*Estatus*/}
 
+                                <div className="flex items-center gap-2">
+
+                                    <label className={`text-xs font-semibold ${
+                                        darkMode
+                                            ? 'text-gray-300'
+                                            : 'text-gray-700' 
+                                    }`}>
+                                        Estatus
+                                    </label>
+
+                                    <select
+                                        value={filtroEstatus}
+                                        onChange={(e) =>
+                                            setFiltroEstatus(e.target.value)
+                                        }
+                                        className={`px-3 py-2 rounded-xl text-sm border outline-none ${
+                                            darkMode
+                                                ? 'bg-gray-800 border-gray-700 text-white'
+                                                : 'bg-white border-gray-300 text-gray-800' 
+                                        }`}
+                                    >
+                                        <option value="TODOS">
+                                            Todos
+                                        </option>
+
+                                        <option value="FINALIZADO">
+                                            Finalizado
+                                        </option>
+
+                                        <option value="CANCELADO">
+                                            Cancelado
+                                        </option>   
+
+                                    </select>
+                                </div>
+
+                                {/*Folio*/}
+
+                                <div className="flex items-center gap-2">
                                     
-                                    <button 
-                                        onClick={() =>{ 
-                                            if (!cotSeleccionada){
-                                                setCotSeleccionada(folioSugerido);
-                                            }
-                                            setIsEstadoOpen(true)}} 
-                                        className={`ml-auto sm:flex-none px-8 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-wide transition-all duration-300 cursor-pointer border
-                                            ${darkMode 
-                                                ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400 hover:bg-emerald-800/40' 
-                                                : 'bg-emerald-50 border-emerald-500 text-emerald-700 hover:bg-emerald-100'
-                                            }`}
+                                    <label
+                                        className={`text-xs font-simibold ${
+                                            darkMode
+                                                ? 'text-gray-300'
+                                                : 'text-gray-700'
+                                        }`}
                                     >
-                                        Registrar Folio
-                                    </button>        
+                                        Folio:
+                                    </label>
+
+                                    <input
+                                        type='text'
+                                        value={filtroFolio}
+                                        onChange={(e) => setFiltroFolio(e.target.value)}
+                                        placeholder='Buscar folio...'
+                                        className={`px-3 py-2 rounded-xl text-sm border outline-none ${
+                                            darkMode
+                                                ? 'bg-gray-800 border-gray-700 text-white placeholder-gray-500'
+                                                : 'bg-white border-gray-300 text-gray-800 placeholder-gray-400'
+                                        }`}
+                                    />
                                 </div>
-                            </div>         
+
+                            </div>
+                        </div>
+
+
+                        <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                            <table className="w-full text-left border-collapse min-w-[600px]"> 
+                            <thead>
+                                <tr className="text-gray-600 text-[10px] uppercase tracking-widest border-b border-gray-800">
+                                <th className="pb-4 font-bold px-2">Folio</th>
+                                <th className="pb-4 font-bold px-2">Paciente</th>
+                                <th className="pb-4 font-bold px-2">Origen / Destino</th>
+                                <th className="pb-4 font-bold px-2">Unidad</th>
+                                <th className="pb-4 font-bold px-2">Estatus</th>
+                                <th className="pb-4 font-bold text-right px-2">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-800/50">
+                                {serviciosVisibles.length > 0 ? (
+                                    serviciosVisibles.map((item, index) => (
+                                        <tr key={index} className={`text-xs ${darkMode ? 'text-gray-300' : 'text-gray-600'} hover:bg-gray-500/5 transition-colors`}>
+                                            <td className="py-4 px-2 font-mono font-bold text-blue-500">
+                                                {item.folio}
+                                            </td>
+                                            <td className="py-4 px-2">
+                                                <div className="font-bold text-sm">{item.paciente_nombre}</div>
+                                            </td>
+                                            <td className="py-4 px-2">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="truncate max-w-[120px]">{item.origen}</span>
+                                                    <MoveRight className="w-3 h-3 text-gray-600" />
+                                                    <span className="truncate max-w-[120px]">{item.destino}</span>
+                                                </div>
+                                            </td>
+                                            <td className="py-4 px-2">
+                                                {/* Aquí podrías mostrar la unidad asignada si la tienes en los datos */}
+                                                <span className="px-2 py-1 rounded bg-gray-500/10 border border-gray-500/20">
+                                                    {item.clave_unidad || 'Pendiente'}
+                                                </span>
+                                            </td>
+                                            <td className="py-4 px-2">
+                                                <span className={`px-2 py-1 rounded-full text-[10px] font-bold ${
+                                                    item.estatus_servicio === 'FINALIZADO' || item.estatus_servicio === 'CANCELADO' ? 'bg-red-500/10 text-red-500' : 'bg-emerald-500/10 text-emerald-500 animate-pulse'
+                                                }`}>
+                                                    {item.estatus_servicio || 'ACTIVO'}
+                                                </span>
+                                            </td>
+                                            <td className="py-4 px-2 text-right">
+                                                <button 
+                                                    title='Ver reporte' 
+                                                    onClick={() => {
+                                                        setServicioSeleccionado(item)
+                                                        setReportePrivado(true)
+                                                    }}
+                                                    className="p-2 hover:bg-blue-500/10 rounded-lg transition-colors"
+                                                >
+                                                    <FileText className="w-4 h-4 text-blue-400" />
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td colSpan="6" className="py-10 text-center text-gray-600 italic">
+                                            No se han registrado servicios el día de hoy.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
-                
-                {/* Sección de Seguimiento*/}
-                <div className={`mt-8 p-6 rounded-xl border-2 transition-all ${
-                    darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
-                }`}>
-                    <h4 className={`text-lg font-bold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>Folios en Seguimiento</h4>
-                    <div className="flex flex-wrap gap-4">
-                    {db?.servicios_privados && db.servicios_privados.filter(s => String(s.finalizado).toUpperCase() !== 'TRUE').length > 0 ? (
-                        db.servicios_privados
-                            .filter(s => String(s.finalizado).toUpperCase() !== 'TRUE')
-                            .map((servicio) => (
-                                <CardSeguimientoPriv 
-                                    key={servicio.id_privado} 
-                                    servicio={servicio} 
-                                    darkMode={darkMode} 
-                                    onPress={(s, tipo) => abrirModalSeguimiento(s,tipo)}
-                                />
-                            ))
-                    ) : (
-                        <p className="text-gray-500 italic text-sm p-4">
-                            {cargando ? "Cargando servicios..." : "Sin unidades activas en turno"}
-                        </p>
-                    )}
-                    </div>
-                </div>
+            </main>
+            <CargarCotizaciones 
+                isOpen={isModalOpen} 
+                onClose={() => setIsModalOpen(false)} 
+                darkMode={darkMode}
+                listaCotizaciones={cotizaciones}
+                onSelect={CargarRegistro}/>
 
-                <div className="mb-6">
-                    <h5 className={`text-xl font-bold text-center ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>Historial del dia</h5>
-                </div> 
+            <ConfirmarServicioPriv
+                isOpen={isEstadoOpen}
+                onClose={() => setIsEstadoOpen(false)} 
+                darkMode={darkMode}
+                cotizacion_select={cotizacionSeleccionada}
+                datos_privados={datosPrivados}
+                limpiarCamposMain={limpiarCampos}
+                cargarServicios={cargarServiciosPrivados}
+            />
 
-                {/* Sección de Historial de Folios */}
-                <div className={`mt-8 p-6 rounded-xl border-2 overflow-x-auto transition-all ${
-                    darkMode ? 'bg-[#111827] border-gray-800' : 'bg-white border-gray-100 shadow-sm'
-                }`}>
-                    <div className="flex justify-between items-center mb-6">
-                      <div>
-                        <h4 className={`text-lg font-bold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>Servicios del Día</h4>
-                        <p className="text-gray-600 text-xs">Resumen operativo de los servicios registrados</p>
-                      </div>
-                    </div>
-                
-                    <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-                        <table className="w-full text-left border-collapse min-w-[600px]"> 
-                        <thead>
-                            <tr className="text-gray-600 text-[10px] uppercase tracking-widest border-b border-gray-800">
-                            <th className="pb-4 font-bold px-2">Folio</th>
-                            <th className="pb-4 font-bold px-2">Paciente</th>
-                            <th className="pb-4 font-bold px-2">Origen / Destino</th>
-                            <th className="pb-4 font-bold px-2">Unidad</th>
-                            <th className="pb-4 font-bold px-2">Estatus</th>
-                            <th className="pb-4 font-bold text-right px-2">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-800/50">
-                            {serviciosImssHoy.length > 0 ? (
-                                serviciosImssHoy.map((item, index) => (
-                                    <tr key={index} className={`text-xs ${darkMode ? 'text-gray-300' : 'text-gray-600'} hover:bg-gray-500/5 transition-colors`}>
-                                        <td className="py-4 px-2 font-mono font-bold text-blue-500">
-                                            {item.folio_imss}
-                                        </td>
-                                        <td className="py-4 px-2">
-                                            <div className="font-bold text-sm">{item.paciente_nombre}</div>
-                                            <div className="opacity-60 text-[10px]">{item.paciente_nss}</div>
-                                        </td>
-                                        <td className="py-4 px-2">
-                                            <div className="flex items-center gap-2">
-                                                <span className="truncate max-w-[120px]">{item.hospital_origen}</span>
-                                                <MoveRight className="w-3 h-3 text-gray-600" />
-                                                <span className="truncate max-w-[120px]">{item.hospital_destino}</span>
-                                            </div>
-                                        </td>
-                                        <td className="py-4 px-2">
-                                            {/* Aquí podrías mostrar la unidad asignada si la tienes en los datos */}
-                                            <span className="px-2 py-1 rounded bg-gray-500/10 border border-gray-500/20">
-                                                {item.unidad_clave || 'Pendiente'}
-                                            </span>
-                                        </td>
-                                        <td className="py-4 px-2">
-                                            <span className={`px-2 py-1 rounded-full text-[10px] font-bold ${
-                                                item.estatus_clave === 'FINALIZADO' || item.estatus_clave === 'CANCELADO' ? 'bg-red-500/10 text-red-500' : 'bg-emerald-500/10 text-emerald-500 animate-pulse'
-                                            }`}>
-                                                {item.estatus_clave || 'ACTIVO'}
-                                            </span>
-                                        </td>
-                                        <td className="py-4 px-2 text-right">
-                                            <button className="p-2 hover:bg-blue-500/20 rounded-lg transition-colors">
-                                                <ChevronDown className="w-4 h-4 text-blue-400" />
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td colSpan="6" className="py-10 text-center text-gray-600 italic">
-                                        No se han registrado servicios el día de hoy.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </main>
-        <CargarCotizaciones 
-            isOpen={isModalOpen} 
-            onClose={() => setIsModalOpen(false)} 
-            darkMode={darkMode}
-            listaCotizaciones={db?.privadosCot || []}
-            onSelect={CargarRegistro}/>
+            <ReportePrivados
+                isOpen={reportePrivado}
+                onClose={() => setReportePrivado(false)}
+                darkMode={darkMode}
+                servicioReporte={servicioSeleccionado}
+            />
 
-        <AsignarUnidadPriv
-            isOpen={isEstadoOpen}
-            onClose={() => setIsEstadoOpen(false)} 
-            darkMode={darkMode}
-            listaCotizaciones={db?.privadosCot || []}
-            listaAsignaciones={db?.asignaciones || []}
-            listaPrivados={db?.servicios_privados || []}
-            folio={cotSeleccionada}
-            idServicio={IdServicio}
-            listaPersonal={db?.personal || []}
-            listaExtra={db?.extra || []}
-            refrescar={refrescarDatos}
-            limpiar={limpiarFormulario}
-        />
-        {tipoModalAbierto === 'MODAL_TIEMPOS' && (
-                <SeguimientoPriv
-                    onClose={() => setIsEstadoOpen(false)} 
-                    isOpen={true}
-                    darkMode={darkMode}
-                    servicio={servicioSeleccionado}
-                    onSave={handleSaveSeguimiento}
-                    listaAsignaciones={db?.asignaciones || []}
-                    listaPersonal={db?.personal || []}
-                    listaExtra={db?.extra || []}
-                    listaHospitales={db?.hospitales_cat || []}
-                    onClose={() => setTipoModalAbierto(null)}
-                />
-        )};
-    </div>
-  );
+            <ReporteSolPriv
+                servicio={formData}
+                hojaRef={hojaRef}
+            />
+
+            
+            {tipoModalAbierto === 'MODAL_TIEMPOS' && (
+                    <SeguimientoPriv
+                        isOpen={true}
+                        darkMode={darkMode}
+                        servicio={servicioSeleccionado}
+                        recargarDatos={cargarServiciosPrivados}
+                        onClose={() => setTipoModalAbierto(null)}
+                    />
+            )};
+
+        </div>
+    );
 };
 
 export default MainPrivados;
